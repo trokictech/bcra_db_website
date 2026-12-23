@@ -33,7 +33,7 @@ function btn(label,onclick,cls='small'){
 function icon(name){
   const d={
     edit:'m16 4 4 4M4 16 17 3q1.6-1.6 3.5 0t0 3.5L7 20l-4 1 1-5Z',plus:'M12 5v14M5 12h14',
-    close:'M6 6l12 12M6 18 18 6',next:'m9 6 6 6-6 6',
+    close:'M6 6l12 12M6 18 18 6',next:'m9 6 6 6-6 6',link:'M6 18 18 6M7 6h11v11',
     donor:'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM2 21a7 7 0 0 1 14 0M16 7l2 2 4-4',
     beneficiary:'M12 21S2 14 2 8a5.5 5.5 0 0 1 10-3.1A5.5 5.5 0 0 1 22 8c0 6-10 13-10 13Z',
     sponsorship:'m10 13 4-4m-6 1-3 3a4.24 4.24 0 0 0 6 6l3-3M16 14l3-3a4.24 4.24 0 0 0-6-6l-3 3',
@@ -120,7 +120,9 @@ function row(title,sub,value,open){
   return el
 }
 function timeline(title,rows,build,empty,action){
-  const section=node('section','rf-block',sectionTitle(title,action))
+  const header=sectionTitle(title,action)
+  if(rows.length)header.firstElementChild.append(node('span','rf-count',rows.length.toLocaleString('en-CA')))
+  const section=node('section','rf-block rf-history',header)
   let count=0
   const more=btn('Show more',load,'small rf-more')
   function load(){
@@ -341,10 +343,12 @@ function openSheet(ctx,type,title,mode){
     if(busy||activeEditor)return
     const slots=editSlots()
     const editor=build(slots)
+    form.className='rf-shell rf-editing'
     slots.replace(actions)
     function clear(){
       if(busy)return
       slots.restore()
+      form.className='rf-shell'
       activeEditor=null
       feedback.textContent=''
       dirty=false
@@ -454,10 +458,20 @@ function profileFields(c,s,type,r,active){
   const dl=node('dl','rf-facts rf-contact')
   const details=[],contracts=[]
   function detail(key,label,value=r[key]){
-    const text=value==null||value===''?node('span','rf-unset','—'):value
-    const slot=node('dd','rf-detail-value',text)
-    dl.append(node('div','rf-detail',node('dt','',label),slot))
+    const empty=value==null||value===''
+    const slot=node('dd','rf-detail-value',value)
+    const tag=r[key+'_inherited']&&!empty?node('small','rf-origin','City default'):null
+    const entry=node('div',empty?'rf-detail is-empty':'rf-detail',node('dt','',label,tag),slot)
+    entry.setAttribute('data-field',key)
+    dl.append(entry)
     details.push({key,label,slot})
+  }
+  function related([key,label,table,target]){
+    const id=r[key+'_id'], linked=c.d[table]?.find(x=>x.id===id)
+    if(!linked){detail(key,label);return}
+    const link=btn(linked.name,()=>s.go(target,id),'rf-related')
+    link.append(icon('link'))
+    detail(key,label,link)
   }
   if(donor){
     detail('company','Company')
@@ -467,21 +481,19 @@ function profileFields(c,s,type,r,active){
     detail('adults','Adults')
     detail('children','Children')
   }else detail('dob','Date of birth',r.dob?together(dateText(r.dob),'Age '+atAge(r.dob,c.today)):null)
+  if(!donor)related(directoryKeys[0])
   detail('email','Email')
   detail('phone','Phone')
-  detail('address','Address')
   if(donor)detail('city','City')
-  else for(const [key,label,table,target] of directoryKeys){
-    const id=r[key+'_id'], linked=c.d[table]?.find(x=>x.id===id)
-    const value=linked?btn(linked.name,()=>s.go(target,id),'rf-related'):r[key]
-    detail(key,label,node('span','',value||'—',r[key+'_inherited']&&value?node('small','rf-hint','City default'):null))
-  }
+  detail('address','Address')
+  if(!donor)directoryKeys.slice(1).forEach(related)
   detail('notes','Notes')
   s.body.append(block('Contact information',dl))
 
   function contract(e){
-    const section=block(programNames[e.program]+' contract',facts([['Dates',spanText(e)],
-      ['Program ID',e.legacy_id],['School',e.school],['GPA',e.gpa]]))
+    const list=facts([['Dates',spanText(e)],['Program ID',e.legacy_id],['School',e.school],['GPA',e.gpa]])
+    list.className='rf-facts rf-contact'
+    const section=block(programNames[e.program]+' contract',list)
     contracts.push({e,section})
     return section
   }
@@ -517,7 +529,8 @@ function profileFields(c,s,type,r,active){
     return {focus,read,options:()=>term?{enrollment_id:term.selected()}:{}}
   }
   if(c.canEdit){
-    const pencil=btn(icon('edit'),()=>s.inline(pencil,edit,r.id),'rf-pencil')
+    s.editProfile=()=>s.inline(pencil,edit,r.id)
+    const pencil=btn(icon('edit'),s.editProfile,'rf-pencil')
     pencil.title='Edit '+names[type].toLowerCase()
     pencil.setAttribute('aria-label',pencil.title)
     s.headline.append(pencil)
@@ -671,7 +684,7 @@ function profile(c,s,type,record,defaults){
     },'No allocations recorded.'))
     if(canPay)actions.append(addGift(record.donor_id))
   }
-  if(!actions.childElementCount)actions.append(btn('Done',()=>s.leave(),'primary'))
+  if(!actions.childElementCount&&type!=='donor'&&type!=='beneficiary')actions.append(btn('Done',()=>s.leave(),'primary'))
 }
 
 const versionOf=r=>r?{id:r.id,version:r.version}:{}
@@ -1043,4 +1056,5 @@ export function openRecord(ctx,type,id=null,defaults={}){
   else if(type==='sponsorship')sponsorshipForm(c,sheet,r,defaults)
   else contactForm(c,sheet,type,r,defaults)
   sheet.present()
+  if(defaults.inlineEdit)sheet.editProfile?.()
 }

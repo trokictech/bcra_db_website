@@ -1,8 +1,9 @@
-import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=profile2'
-import {records,reviewLegacy,directoryRecords} from './connection.js?v=directory1'
-import {openRecord} from './record-forms.js?v=profile2'
-import {tables,labels,sum,localDay,summarize,cyclesFor,filterRows,sortRows,share,csv} from './ledger.js?v=directory1'
-import {renewalReview} from './renewals.js?v=directory1'
+import {openAssignments,avatar,symbol} from './assignments.js?v=studio3'
+import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=studio3'
+import {records,reviewLegacy,directoryRecords,assignCities} from './connection.js?v=studio3'
+import {openRecord} from './record-forms.js?v=studio3'
+import {tables,labels,sum,localDay,summarize,cyclesFor,filterRows,sortRows,share,csv} from './ledger.js?v=studio3'
+import {renewalReview} from './renewals.js?v=studio3'
 
 const views={
   sponsorship:['Sponsorships','New sponsorship','name program primary secondary start end total paid due status','end',-1],
@@ -56,6 +57,11 @@ function download(name,content){
   a.remove()
   setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
+function iconButton(label,icon,cls,run){
+  const b=btn(label,cls,run)
+  b.prepend(symbol(icon))
+  return b
+}
 function initial(type){
   const [, , ,key,dir]=views[type]
   return {sort:[[key,dir],...(key==='name'?[]:[['name',1]])],q:'',page:0,limit:25}
@@ -78,15 +84,29 @@ export function mountWorkspace(root,org,back){
   const today=localDay()
   const state=Object.fromEntries(Object.keys(views).map(k=>[k,initial(k)]))
   const nav=el('nav','record-nav'), toolbar=el('section','record-tools'), results=el('section','record-table')
-  const metrics=el('div','record-metrics'),flash=el('div'), refresh=btn('Refresh','small',()=>load())
-  const navigate=btn('← Organizations','back',back)
-  const head=el('div','workspace-head',el('div','',navigate,el('h1','',org.name)),
-    el('div','ws-buttons',el('span','currency',org.currency),refresh))
-  const tablePanel=el('div','data-panel',nav,toolbar,results)
+  const metrics=el('div','record-metrics'),flash=el('div')
+  const refresh=iconButton('','refresh','ws-refresh',()=>load())
+  refresh.setAttribute('aria-label','Refresh records')
+  refresh.title='Refresh records'
+  const navigate=iconButton('Organizations','back','org-back',back)
+  const side=el('aside','ws-side',el('div','ws-org',navigate,el('strong','',org.name)),nav)
+  const pageTitle=el('h1',''),headingCount=el('span','ws-count'),primary=el('div','ws-buttons main-actions')
+  const selectedBar=el('div','selected-bar')
+  selectedBar.hidden=true
+  const head=el('div','workspace-head',el('div','ws-title',pageTitle,headingCount),primary,selectedBar)
+  pageTitle.textContent=views.sponsorship[0]
+  headingCount.hidden=true
+  const tablePanel=el('div','data-panel',toolbar,results)
   const live=el('span','live-count')
+  const smallNav=el('select','mobile-views')
+  smallNav.setAttribute('aria-label','Switch view')
+  smallNav.onchange=()=>go(smallNav.value)
+  const compact=el('div','compact-nav',smallNav)
+  const layout=el('div','ws-content',compact,head,flash,metrics,tablePanel)
+  const chosen=new Set()
   live.setAttribute('aria-live','polite')
   flash.setAttribute('role','status')
-  root.replaceChildren(head,flash,metrics,tablePanel)
+  root.replaceChildren(side,layout)
   nav.setAttribute('aria-label','Organization records')
   let type='sponsorship',data,index,generation=0,stopped=false,writing=false
   const canAdd=k=>k==='donation'?payments:profile && k!=='report' && k!=='review'
@@ -95,7 +115,8 @@ export function mountWorkspace(root,org,back){
     flash.textContent=note
   }
   function go(k,params){
-    if(!data||writing)return
+    if(!data||writing||refresh.disabled)return
+    if(type!==k)chosen.clear()
     type=k
     if(params)state[k]={...initial(k),...params}
     tell()
@@ -103,6 +124,7 @@ export function mountWorkspace(root,org,back){
   }
   async function load(note='',afterSave=false,changed=''){
     const current=++generation
+    if(!afterSave||changed==='assignments')chosen.clear()
     const stale=()=>stopped||current!==generation
     refresh.disabled=true
     tablePanel.hidden=metrics.hidden=true
@@ -110,7 +132,7 @@ export function mountWorkspace(root,org,back){
     tell(afterSave?'Saved. Refreshing records…':'Loading organization records…')
     /* Contact edits do not touch financial rows. Keep those pages in memory
        and fetch the affected registers before reopening the profile. */
-    const partial=data&&(directoryKinds[changed]||changed==='beneficiary'||changed==='donor')
+    const partial=data&&(changed==='assignments'||directoryKinds[changed]||changed==='beneficiary'||changed==='donor')
     const fresh=partial?{...data}:{}
     const queue=!partial?tables.slice():changed==='donor'?['donors']:['beneficiaries','enrollments']
     try{
@@ -139,10 +161,11 @@ export function mountWorkspace(root,org,back){
       await Promise.all(requests)
       if(stale())return
       data=fresh
+      for(const id of chosen)if(!data.cities.some(c=>c.id===id&&!c.archived))chosen.delete(id)
       index={...summarize(data,today),...directoryIndex(data)}
       tell(note)
       render()
-      tablePanel.hidden=metrics.hidden=false
+      tablePanel.hidden=false
     }catch(e){
       if(stale())return
       data=index=null
@@ -155,7 +178,7 @@ export function mountWorkspace(root,org,back){
   function showLinked(kind,id){go('beneficiary',{[directoryKinds[kind].ref]:id})}
   const context=()=>({org,data,money,today,open,save,showLinked})
   function open(k,id=null,defaults={}){
-    if(stopped||writing||!data)return
+    if(stopped||writing||!data||refresh.disabled)return
     if(directoryKinds[k])openDirectory(context(),k,id,defaults)
     else openRecord(context(),k,id,defaults)
   }
@@ -164,9 +187,10 @@ export function mountWorkspace(root,org,back){
     writing=true
     try{
       const directory=directoryKinds[action]
-      const response=await (directory?directoryRecords:records)(action,{...payload,org_id:org.id})
+      const scoped={...payload,org_id:org.id}
+      const response=action==='assignments'?await assignCities(scoped):await (directory?directoryRecords:records)(action,scoped)
       if(stopped)return response
-      const label=directory?directory.title+' saved':action==='promote'?'Student enrollment added':action==='donation'?'Donation recorded':views[action][0].slice(0,-1)+' saved'
+      const label=action==='assignments'?response.updated+' '+(response.updated===1?'city updated':'cities updated'):directory?directory.title+' saved':action==='promote'?'Student enrollment added':action==='donation'?'Donation recorded':views[action][0].slice(0,-1)+' saved'
       await load((action==='beneficiary'?'Beneficiary saved':label)+'.',true,action)
       return response
     }finally{writing=false}
@@ -175,46 +199,75 @@ export function mountWorkspace(root,org,back){
     const totals=index.totals
     const tile=(target,title,value,caption,params)=>{
       const b=btn('','metric',()=>go(target,params))
-      b.append(el('span','',title),el('strong','',value),el('small','',caption))
+      b.append(el('span','',symbol(target),title),el('strong','',value),el('small','',caption))
       return b
     }
     const active=index.sponsorship.filter(r=>r.period==='Active').length
     const historical=index.donation.filter(r=>r.status==='Legacy settlement')
     const unpaid=index.report.filter(r=>r.due>0).length
     metrics.replaceChildren(
-      tile('donor','Donors',count(index.donor.length),'Individual and company records',{}),
+      tile('donor','Donors',count(index.donor.length),'Individuals and companies',{}),
       tile('beneficiary','Beneficiaries',count(index.beneficiary.length),count(active)+' active sponsorships',{}),
-      tile('donation',historical.length?'Payments & settlements':'Donations received',money(totals.gifts),historical.length?count(historical.length)+' dated legacy settlements included':count(index.donation.length)+' payments · all time',{}),
-      tile('report','Outstanding pledges',money(totals.balance),count(unpaid)+' open commitments · all time',{outstanding:true}))
+      tile('donation',historical.length?'Payments & settlements':'Donations received',money(totals.gifts),historical.length?count(historical.length)+' legacy settlements':count(index.donation.length)+' payments · '+org.currency,{}),
+      tile('report','Outstanding pledges',money(totals.balance),count(unpaid)+' open commitments · '+org.currency,{outstanding:true}))
+    metrics.hidden=!!directoryKinds[type]
+    if(!metrics.hidden)metrics.setAttribute('aria-label','All-time totals in '+org.currency)
+    head.classList.toggle('city-head',type==='city'&&profile)
+    headingCount.hidden=false
+    pageTitle.textContent=views[type][0]
+    headingCount.textContent=count(index[type].length)
     nav.replaceChildren()
-    for(const [key,view] of Object.entries(views)){
-      if(key==='review'&&!index.review.length)continue
-      const b=btn(key==='review'?view[0]+' ('+index.review.length+')':view[0],'',()=>go(key))
-      b.setAttribute('aria-pressed',String(type===key))
-      if(key==='city')b.classList.add('directory-start')
-      nav.append(b)
-      if(type===key&&typeof requestAnimationFrame==='function')requestAnimationFrame(()=>{
-        if(!b.isConnected)return
-        const over=b.getBoundingClientRect(),bounds=nav.getBoundingClientRect()
-        if(over.right>bounds.right)nav.scrollLeft+=over.right-bounds.right+14
-        if(over.left<bounds.left)nav.scrollLeft-=bounds.left-over.left+14
-      })
+    smallNav.replaceChildren()
+    const sections=[
+      ['Records',['sponsorship','donor','beneficiary','donation']],
+      ['Reports',['report','review']],
+      ['Directory',['city','manager','partner']]
+    ]
+    for(const [group,keys] of sections){
+      nav.append(el('span','nav-group',group))
+      const options=el('optgroup','')
+      options.label=group
+      for(const key of keys){
+        if(key==='review'&&!index.review.length)continue
+        const label=views[key][0]
+        const b=iconButton(label,key,'',()=>go(key))
+        if(key==='review')b.append(el('span','review-count',count(index.review.length)))
+        b.setAttribute('aria-pressed',String(type===key))
+        nav.append(b)
+        options.append(new Option(label,key))
+      }
+      smallNav.append(options)
     }
+    smallNav.value=type
+    compact.replaceChildren(iconButton('','back','org-back',back),smallNav,el('span','',org.name))
+    compact.firstElementChild.setAttribute('aria-label','Back to organizations')
     renderTools()
     draw()
   }
   const directoryOptions=kind=>data[directoryKinds[kind].key].slice().sort((a,b)=>a.name.localeCompare(b.name))
     .map(r=>[r.id,r.name+(r.archived?' (archived)':'')])
   function renderTools(){
-    const s=state[type], update=(key,val)=>{s[key]=val;s.page=0;draw()}
-    const controls=el('div','filter-row'),actions=el('div','ws-buttons')
+    const s=state[type], update=(key,val)=>{s[key]=val;s.page=0;updateButtons();draw()}
+    const controls=el('div','filter-row'),actions=primary
+    actions.replaceChildren(refresh,iconButton('Export CSV','download','ws-export',exportView))
+    const reset=btn('Clear filters','clear-filters',()=>go(type,{}))
+    const active=()=>Object.keys(s).filter(k=>!['sort','page','limit','expanded'].includes(k)&&s[k]).length
+    const searchBox=el('div','ws-search',symbol('search'))
     const search=el('input','record-search')
     search.type='search'
-    search.placeholder=type==='donation'?'Search donor, reference, beneficiary…':'Search names, IDs, contacts…'
+    search.placeholder=type==='donation'?'Search donor, reference or beneficiary…':'Search '+views[type][0].toLowerCase()+'…'
     search.setAttribute('aria-label','Search '+views[type][0])
     search.value=s.q
     search.oninput=()=>update('q',search.value)
-    controls.append(search)
+    searchBox.append(search)
+    controls.append(searchBox)
+    const showFilters=iconButton('Filters','filter','filter-trigger',()=>{s.expanded=!s.expanded;renderTools()})
+    function updateButtons(){
+      reset.hidden=!active()
+      const n=['from','to','city_id','manager_id','local_organization_id','manager','donor_id'].filter(k=>s[k]).length
+      showFilters.replaceChildren(symbol('filter'),n?'Filters ('+n+')':'Filters')
+    }
+    updateButtons()
     const filter=(key,title,options)=>controls.append(select(title,options,s[key],value=>update(key,value)))
     if(directoryKinds[type]){
       filter('status','All records',[['Active','Active'],['Archived','Archived']])
@@ -222,10 +275,9 @@ export function mountWorkspace(root,org,back){
         filter('manager_id','All managers',directoryOptions('manager'))
         filter('local_organization_id','All local organizations',directoryOptions('partner'))
       }
-      controls.append(btn('Reset filters','clear-filters',()=>go(type,{})))
-      actions.append(btn('Export CSV','',exportView))
-      if(profile)actions.append(btn('+ '+views[type][1],'primary',()=>open(type)))
-      toolbar.replaceChildren(el('div','ws-tool-row',controls,actions))
+      controls.append(reset)
+      if(profile)actions.append(iconButton(views[type][1],'plus','primary',()=>open(type)))
+      toolbar.replaceChildren(el('div','ws-tool-row',controls))
       return
     }
     if(['sponsorship','beneficiary','report','review'].includes(type))filter('program','All programs',Object.entries(labels))
@@ -245,10 +297,9 @@ export function mountWorkspace(root,org,back){
       age.setAttribute('aria-pressed',String(!!s.warning))
       controls.append(age)
     }
-    actions.append(btn('Export CSV','',exportView))
-    if(canAdd(type))actions.append(btn('+ '+views[type][1],'primary',()=>open(type,null,s.program?{program:s.program}:{})))
-    if(!canAdd(type)&&type==='report'&&payments)actions.append(btn('+ Record donation','primary',()=>open('donation')))
-    const row=el('div','ws-tool-row',controls,actions)
+    if(canAdd(type))actions.append(iconButton(views[type][1],'plus','primary',()=>open(type,null,s.program?{program:s.program}:{})))
+    if(!canAdd(type)&&type==='report'&&payments)actions.append(iconButton('Record donation','plus','primary',()=>open('donation')))
+    const row=el('div','ws-tool-row',controls)
     const datesRow=el('div','filter-row dates-filter')
     if(type!=='donor'){
       const from=el('input'),to=el('input')
@@ -291,11 +342,17 @@ export function mountWorkspace(root,org,back){
       datesRow.append(select('All donors',names.map(d=>[d.id,d.name+(d.legacy?' · '+d.legacy:'')]),s.donor_id,value=>update('donor_id',value)))
     }
     if(type==='sponsorship'&&profile&&index.sponsorship.length){
-      datesRow.append(btn('Review renewals','small',()=>{
+      actions.insertBefore(btn('Review renewals','small',()=>{
         if(!badRange())renewalReview(context(),matching(),(note)=>load(note,true))
-      }))
+      }),actions.lastElementChild)
     }
-    datesRow.append(btn('Reset filters','clear-filters',()=>go(type,{})))
+    if(datesRow.childElementCount){
+      if(s.expanded===undefined)s.expanded=!!(s.from||s.to||s.city_id||s.manager_id||s.local_organization_id||s.manager||s.donor_id)
+      showFilters.setAttribute('aria-expanded',String(!!s.expanded))
+      datesRow.hidden=!s.expanded
+      controls.append(showFilters)
+    }
+    controls.append(reset)
     toolbar.replaceChildren(row,datesRow)
   }
   function badRange(){
@@ -336,6 +393,9 @@ export function mountWorkspace(root,org,back){
   }
   function draw(){
     const s=state[type]
+    primary.hidden=false
+    selectedBar.hidden=true
+    selectedBar.replaceChildren()
     if(badRange()){
       results.replaceChildren(el('p','status error','Choose an end date on or after the start date.'))
       return
@@ -346,6 +406,8 @@ export function mountWorkspace(root,org,back){
     const first=s.page*s.limit
     live.textContent=count(rows.length)+' of '+count(index[type].length)+' '+(type==='report'?'pledges':views[type][0].toLowerCase())
     const totals=el('div','filtered-summary',live)
+    if(directoryKinds[type]||type==='donor'||type==='beneficiary')totals.classList.add('compact-summary')
+    headingCount.textContent=rows.length===index[type].length?count(rows.length):count(rows.length)+' / '+count(index[type].length)
     if(type==='report'||type==='sponsorship'||type==='donation'){
       for(const key of type==='donation'?['paid']:type==='report'?['total','share','paid','due']:['total','paid','due'])
         totals.append(el('span','',heading(type,key)+' ',el('b','',money(sum(rows,key)))))
@@ -359,6 +421,33 @@ export function mountWorkspace(root,org,back){
     if(type==='donation'&&rows.some(r=>r.status==='Legacy settlement'))results.append(el('p','record-footnote','Legacy settlements use the original paid date and full pledge amount. Reconcile these entries before combining them with accounting exports.'))
     if(type==='report')results.append(el('p','record-footnote','Each sponsor has one row per pledge. In range prorates the pledge by actual days of coverage. Paid and balance use the entire pledge.'))
     if(type==='beneficiary'&&s.warning)results.append(el('p','record-footnote','Review starts at age 17 for orphans and 23 for students. These flags do not automatically change the contract.'))
+    const canEdit=profile&&(directoryKinds[type]||type==='donor'||type==='beneficiary')
+    const canSelect=type==='city'&&profile
+    const eligible=canSelect?rows.filter(r=>!r.archived):[]
+    const boxes=[]
+    const group=el('input','ac-check')
+    group.type='checkbox'
+    group.setAttribute('aria-label','Select all matching active cities across pages')
+    function selectionChanged(){
+      const n=eligible.filter(r=>chosen.has(r.id)).length
+      group.indeterminate=n>0&&n<eligible.length
+      group.checked=n>0&&n===eligible.length
+      group.disabled=!eligible.length
+      for(const [id,box] of boxes)box.checked=chosen.has(id)
+      selectedBar.hidden=chosen.size===0
+      primary.hidden=!selectedBar.hidden
+      selectedBar.replaceChildren(el('strong','',count(chosen.size)+' selected'),
+        el('span','',chosen.size>n?(chosen.size-n)+' hidden by filters':''),
+        btn('Clear','ac-link',()=>{chosen.clear();selectionChanged()}),
+        iconButton('Assign cities','city','primary small',()=>openAssignments(context(),{selected:chosen})))
+    }
+    if(canSelect){
+      group.onchange=()=>{
+        for(const r of eligible)if(group.checked)chosen.add(r.id);else chosen.delete(r.id)
+        selectionChanged()
+      }
+      selectionChanged()
+    }
     if(!rows.length){
       const filtered=index[type].length>0
       const empty=el('div','record-empty',el('h3','',filtered?'No matching records':'No '+(type==='report'?'pledges':views[type][0].toLowerCase())+' yet'))
@@ -376,6 +465,7 @@ export function mountWorkspace(root,org,back){
     const wrap=el('div','grid-scroll'),grid=el('table','records-grid'),tr=el('tr')
     grid.setAttribute('aria-label',views[type][0])
     wrap.tabIndex=0
+    if(canSelect)tr.append(el('th','city-select',group))
     for(const key of cols){
       const place=s.sort.findIndex(([f])=>f===key)
       const dir=place>=0?s.sort[place][1]:0
@@ -393,20 +483,35 @@ export function mountWorkspace(root,org,back){
       if(place===0)th.setAttribute('aria-sort',dir===1?'ascending':'descending')
       tr.append(th)
     }
+    if(canEdit)tr.append(el('th','cell-action',el('span','ws-sr','Edit')))
     grid.append(el('thead','',tr))
     const body=el('tbody')
     for(const r of rows.slice(first,first+s.limit)){
       const tr=el('tr')
       const details=()=>type==='review'?inspectLegacy(r):open(type==='report'?'sponsorship':type,r.id)
-      tr.onclick=event=>{if(!event.target.closest('button') && !window.getSelection()?.toString())details()}
+      tr.onclick=event=>{if(!event.target.closest('button,input,.city-select,.cell-action')&&!window.getSelection()?.toString())details()}
+      if(canSelect){
+        const check=el('input','ac-check')
+        check.type='checkbox'
+        check.checked=chosen.has(r.id)
+        check.disabled=!!r.archived
+        check.setAttribute('aria-label','Select '+r.name)
+        check.onchange=()=>{if(check.checked)chosen.add(r.id);else chosen.delete(r.id);selectionChanged()}
+        boxes.push([r.id,check])
+        const checkCell=el('td','city-select',check)
+        checkCell.onclick=e=>{if(e.target===checkCell)check.click()}
+        tr.append(checkCell)
+      }
       for(const key of cols){
         const value=r[key], cell=el('td')
         if(key===cols[0]){
           const link=btn(value||'View record','record-link',details)
-          if(directoryKinds[type]&&profile&&!r.archived){
-            const pencil=editPencil('Edit '+directoryKinds[type].title.toLowerCase(),()=>open(type,r.id,{edit:true}))
-            cell.append(el('div','dir-table-name',link,pencil))
-          }else cell.append(link)
+          if(directoryKinds[type]||type==='donor'||type==='beneficiary'){
+            const name=el('span','',value||'View record')
+            link.replaceChildren(avatar(value||'?',type),name)
+            link.classList.add('person-name')
+          }
+          cell.append(link)
           if(type==='donor'&&r.company&&r.company!==r.name)cell.append(el('small','',r.company))
           if(type==='beneficiary'&&r.warning)cell.append(el('small','warn',r.warning))
           if(type==='sponsorship'||type==='report')cell.append(el('small','',r.period))
@@ -417,8 +522,17 @@ export function mountWorkspace(root,org,back){
             cell.append(link)
           }else cell.textContent='0'
         }else if(key==='places'){
-          cell.append(String(r.places))
-          if(r.places)cell.append(el('small','',r.city_names))
+          const assign=profile&&!r.archived
+          const showCities=()=>assign?openAssignments(context(),{kind:type,record:r}):details()
+          const chips=btn('','cities-preview',showCities)
+          chips.setAttribute('aria-label',(assign?'Manage cities for ':'View cities for ')+r.name+' ('+r.places+')')
+          chips.title=r.city_names||(assign?'Assign cities':'No cities assigned')
+          if(!r.places)chips.append(el('span','city-none',assign?'+ Assign cities':'Unassigned'))
+          else{
+            for(const name of r.cityNames.slice(0,2))chips.append(el('span','city-mini',name))
+            if(r.places>2)chips.append(el('span','city-more','+'+(r.places-2)))
+          }
+          cell.append(chips)
         }else if(type==='city'&&(key==='manager'||key==='organization')){
           const target=key==='manager'?'manager':'partner'
           if(value)cell.append(btn(value,'dir-arrow',()=>open(target,r[directoryKinds[target].ref])))
@@ -435,9 +549,18 @@ export function mountWorkspace(root,org,back){
         else cell.textContent=value??'—'
         tr.append(cell)
       }
+      if(canEdit){
+        const right=el('td','cell-action')
+        if(!r.archived){
+          const action=editPencil('Edit '+r.name,()=>open(type,r.id,directoryKinds[type]?{edit:true}:{inlineEdit:true}))
+          right.append(action)
+        }
+        tr.append(right)
+      }
       body.append(tr)
     }
     grid.append(body);wrap.append(grid)
+    if(rows.length<=25){results.append(wrap);return}
     const next=btn('Next →','small',()=>{s.page++;draw()})
     const prev=btn('← Previous','small',()=>{s.page--;draw()})
     next.disabled=s.page+1>=pages;prev.disabled=!s.page

@@ -1,4 +1,5 @@
-import {editSlots} from './record-forms.js?v=profile2'
+import {openAssignments,cityTags,symbol} from './assignments.js?v=studio3'
+import {editSlots} from './record-forms.js?v=studio3'
 
 /* Shared directory data is scoped to the open organization. A manager is
    a field contact. Editing a contact never changes sign-in permissions. */
@@ -28,7 +29,7 @@ export function directoryIndex(data){
     for(const b of data.beneficiaries)if(b[ref])linked.set(b[ref],(linked.get(b[ref])||0)+1)
     result[type]=data[key].map(row=>{
       const assigned=type==='city'?[]:data.cities.filter(c=>!c.archived&&c[ref]===row.id).map(c=>c.name)
-      return {...row,legacy:row.legacy_id,linked:linked.get(row.id)||0,places:assigned.length,
+      return {...row,legacy:row.legacy_id,linked:linked.get(row.id)||0,places:assigned.length,cityNames:assigned,
         manager:managers.get(row.manager_id)||'',organization:partners.get(row.local_organization_id)||'',
         city_names:assigned.sort((a,b)=>a.localeCompare(b)).join(' · '),status:row.archived?'Archived':'Active'}
     })
@@ -208,6 +209,7 @@ export function openDirectory(ctx,kind,id=null,options={}){
       if(busy)return
       if(!id){leave();return}
       slots.restore()
+      form.className='rf-shell'
       form.onsubmit=event=>event.preventDefault()
       form.oninput=form.onchange=null
       dirty=false
@@ -216,6 +218,7 @@ export function openDirectory(ctx,kind,id=null,options={}){
       top.lastElementChild.focus({preventScroll:true})
     }
     editor={cancel}
+    form.className='rf-shell rf-editing'
     const submit=element('button','primary',id?'Save':'Add '+singular)
     submit.type='submit'
     form.oninput=form.onchange=()=>{
@@ -254,7 +257,7 @@ export function openDirectory(ctx,kind,id=null,options={}){
   }
   function factsBlock(title,keys){
     const block=element('section','rf-block',element('h3','',title))
-    const list=element('dl','rf-facts dir-facts')
+    const list=element('dl','rf-facts rf-contact dir-facts')
     for(const key of keys){
       const label=fieldName(key,kind)
       const value=element('dd','dir-value')
@@ -266,7 +269,10 @@ export function openDirectory(ctx,kind,id=null,options={}){
       }
       value.append(content)
       cells[key]=value
-      list.append(element('div','',element('dt','',label),value))
+      const empty=!item[key]&&!destinations.includes(key)
+      const row=element('div',empty?'rf-detail is-empty':'rf-detail',element('dt','',label),value)
+      row.setAttribute('data-field',key)
+      list.append(row)
     }
     block.append(list)
     body.append(block)
@@ -277,26 +283,29 @@ export function openDirectory(ctx,kind,id=null,options={}){
     const counter=action('View '+people.length.toLocaleString('en-CA')+' '+(people.length===1?'beneficiary':'beneficiaries'),
       ()=>leave(()=>ctx.showLinked(kind,id)),'dir-counter')
     counter.disabled=!people.length
+    counter.append(symbol('right'))
     body.append(counter)
     if(isCity){
       factsBlock('Default assignments',destinations)
       body.append(element('p','rf-note','New beneficiaries inherit these assignments. Individual overrides stay in place.'))
     }
-    if(kind==='manager')body.append(element('p','rf-note','This is a field contact. Website permissions are managed under People and roles.'))
     factsBlock(isCity?'City details':'Contact information',[...contact,'legacy_id'])
     if(!isCity){
-      const links=element('section','rf-block',element('h3','','Assigned cities ('+cities.length+')'))
-      for(const city of cities)links.append(action(element('span','rf-row-label',element('strong','',city.name)),
-        ()=>leave(()=>ctx.open('city',city.id)),'rf-row'))
-      if(!cities.length)links.append(element('p','rf-empty','No cities assigned.'))
-      if(editable)links.append(action('+ Add city',()=>leave(()=>ctx.open('city',null,{[def.ref]:id})),'small dir-add'))
+      const title=element('div','rf-between',element('h3','','Assigned cities',element('span','area-count',String(cities.length))))
+      if(editable&&data.cities.some(c=>!c.archived)){
+        title.append(action('Manage cities',()=>openAssignments(ctx,{kind,record:item,onSaved:()=>{
+          dismiss()
+          ctx.open(kind,id)
+        }}),'small dir-manage'))
+      }
+      const links=element('section','rf-block city-links',title)
+      if(cities.length)links.append(cityTags(cities,cityId=>leave(()=>ctx.open('city',cityId))))
+      else links.append(element('p','rf-empty','No cities assigned.'))
+      if(editable)links.append(action('+ New city',()=>leave(()=>ctx.open('city',null,{[def.ref]:id})),'small dir-add'))
       body.append(links)
     }
-    if(canEdit){
-      const inUse=!item.archived&&(people.length||cities.length)
-      if(inUse)actions.append(element('p','rf-empty','Reassign linked records before archiving.'))
-      else actions.append(action(item.archived?'Restore':'Archive',changeState,item.archived?'small':'small danger'))
-    }
+    if(canEdit&&(item.archived||(!people.length&&!cities.length)))
+      actions.append(action(item.archived?'Restore':'Archive',changeState,item.archived?'small':'small danger'))
     actions.append(action('Close',()=>leave()))
   }else{
     for(const key of destinations)item[key]=options[key]||null

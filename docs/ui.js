@@ -1,6 +1,6 @@
-import {openLegacy} from './history.js?v=directory1'
-import {login, logout, call, resume, site, finishInvite, sendInvite} from './connection.js?v=directory1'
-import {mountWorkspace} from './workspace.js?v=profile2'
+import {openLegacy} from './history.js?v=studio3'
+import {login, logout, call, resume, site, finishInvite, sendInvite} from './connection.js?v=studio3'
+import {mountWorkspace} from './workspace.js?v=studio3'
 
 const $ = id => document.getElementById(id)
 const roles = {admin:'Admin', treasurer:'Treasurer', staff:'Staff', owner:'Site owner', none:'No access', revoke:'No access'}
