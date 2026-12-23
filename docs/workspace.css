@@ -51,7 +51,7 @@
 .records-grid th:first-child,.records-grid td:first-child{padding-left:20px}
 .records-grid :is(th,td):last-child{padding-right:20px}
 .records-grid button{background:transparent;color:inherit;border:0;padding:0;border-radius:3px;font-size:inherit;text-align:left}
-.records-grid .record-link{color:var(--green);line-height:1.35;min-width:102px;overflow-wrap:anywhere}
+.records-grid .record-link{justify-content:flex-start;color:var(--green);line-height:1.35;min-width:102px;overflow-wrap:anywhere}
 .records-grid button:hover:enabled{background:transparent;text-decoration:underline}
 .records-grid small{display:block;color:var(--muted);margin-top:3px;font-size:.78rem}
 .record-table tbody tr{cursor:pointer}
