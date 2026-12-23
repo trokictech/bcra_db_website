@@ -1,6 +1,6 @@
-import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=directory1'
+import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=profile2'
 import {records,reviewLegacy,directoryRecords} from './connection.js?v=directory1'
-import {openRecord} from './record-forms.js?v=directory1'
+import {openRecord} from './record-forms.js?v=profile2'
 import {tables,labels,sum,localDay,summarize,cyclesFor,filterRows,sortRows,share,csv} from './ledger.js?v=directory1'
 import {renewalReview} from './renewals.js?v=directory1'
 
@@ -404,7 +404,7 @@ export function mountWorkspace(root,org,back){
         if(key===cols[0]){
           const link=btn(value||'View record','record-link',details)
           if(directoryKinds[type]&&profile&&!r.archived){
-            const pencil=editPencil('Edit '+directoryKinds[type].title.toLowerCase()+' name',()=>open(type,r.id,{edit:true}))
+            const pencil=editPencil('Edit '+directoryKinds[type].title.toLowerCase(),()=>open(type,r.id,{edit:true}))
             cell.append(el('div','dir-table-name',link,pencil))
           }else cell.append(link)
           if(type==='donor'&&r.company&&r.company!==r.name)cell.append(el('small','',r.company))

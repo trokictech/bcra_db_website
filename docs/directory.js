@@ -1,3 +1,5 @@
+import {editSlots} from './record-forms.js?v=profile2'
+
 /* Shared directory data is scoped to the open organization. A manager is
    a field contact. Editing a contact never changes sign-in permissions. */
 export const directoryKinds={
@@ -144,8 +146,16 @@ export function openDirectory(ctx,kind,id=null,options={}){
   const head=element('div','rf-head',element('div','rf-head-content',
     element('div','rf-type',def.title+(item.archived?' · Archived':'')),top),close)
   const bottom=element('div','rf-bottom',error,actions)
-  dialog.append(element('div','rf-shell',head,body,bottom))
-  dialog.oncancel=event=>{event.preventDefault();leave()}
+  const form=element('form','rf-shell',head,body,bottom)
+  form.method='post'
+  form.autocomplete='off'
+  form.onsubmit=event=>event.preventDefault()
+  dialog.append(form)
+  dialog.oncancel=event=>{
+    event.preventDefault()
+    if(id&&editor&&!dirty)editor.cancel()
+    else leave()
+  }
   dialog.onclose=()=>dialog.remove()
   async function save(payload){
     if(busy)return
@@ -179,45 +189,57 @@ export function openDirectory(ctx,kind,id=null,options={}){
     question.showModal()
   }
   const destinations=isCity?['manager_id','local_organization_id']:[]
-  function startEdit(keys,target,focusKey=keys[0]){
-    if(busy||!editable)return
-    if(editor){
-      if(dirty){error.textContent='Save or cancel the current change first.';return}
-      editor.cancel()
-    }
-    const initial=target?Array.from(target.childNodes):[]
-    const form=element('form','dir-editor')
-    form.method='post'
+  const cells={}
+  function startEdit(){
+    if(busy||!editable||editor)return
+    const slots=editSlots()
     const controls={}
-    for(const key of keys){
-      const entry=inputField(data,item,kind,key)
-      controls[key]=entry.control
-      form.append(entry.field)
+    for(const key of ['name',...destinations,...contact,'legacy_id']){
+      const {control,field}=inputField(data,item,kind,key)
+      controls[key]=control
+      const label=fieldName(key,kind)
+      if(!id)body.append(field)
+      else if(key==='name')slots.name(top,control,label)
+      else slots.value(cells[key],control,label)
     }
-    const cancel=()=>{
-      if(!id){leave();return}
-      target.replaceChildren(...initial)
-      dirty=false;editor=null;error.textContent=''
-      target.querySelector('button.dir-pencil')?.focus({preventScroll:true})
-    }
-    editor={cancel}
-    const submit=element('button','primary small',id?'Save':'Add '+singular)
-    submit.type='submit'
     const impact=element('p','rf-caution')
     impact.hidden=true
-    const clearConfirmation=()=>{dirty=true;impact.hidden=true;submit.textContent=id?'Save':'Add '+singular;error.textContent=''}
-    form.oninput=form.onchange=clearConfirmation
-    form.append(impact,element('div','rf-row-actions',action('Cancel',cancel),submit))
+    const cancel=()=>{
+      if(busy)return
+      if(!id){leave();return}
+      slots.restore()
+      form.onsubmit=event=>event.preventDefault()
+      form.oninput=form.onchange=null
+      dirty=false
+      editor=null
+      error.textContent=''
+      top.lastElementChild.focus({preventScroll:true})
+    }
+    editor={cancel}
+    const submit=element('button','primary',id?'Save':'Add '+singular)
+    submit.type='submit'
+    form.oninput=form.onchange=()=>{
+      dirty=true
+      impact.hidden=true
+      submit.textContent=id?'Save':'Add '+singular
+      error.textContent=''
+    }
+    slots.replace(bottom,error,impact,actions)
+    slots.replace(actions,action('Cancel',cancel,''),submit)
     form.onsubmit=event=>{
       event.preventDefault()
       if(busy)return
-      const patch=Object.fromEntries(Object.entries(controls).map(([key,c])=>[key,c.value.trim()||null]))
-      if(controls.name&&!patch.name){
+      const patch={}
+      for(const [key,input] of Object.entries(controls)){
+        const value=input.value.trim()||null
+        if(!id||(item[key]??null)!==value)patch[key]=value
+      }
+      if(!controls.name.value.trim()){
         controls.name.setCustomValidity('Enter a name.')
         controls.name.reportValidity()
         return
       }
-      if(id&&keys.every(k=>(item[k]??null)===patch[k])){cancel();return}
+      if(!Object.keys(patch).length){cancel();return}
       const n=directoryImpact(data,kind,item,patch)
       if(n&&impact.hidden){
         impact.textContent='This change updates '+n.toLocaleString('en-CA')+' linked '+(n===1?'beneficiary':'beneficiaries')+'. Sponsorships and payments stay unchanged.'
@@ -226,14 +248,10 @@ export function openDirectory(ctx,kind,id=null,options={}){
         submit.focus()
         return
       }
-      save(patch)
+      return save(patch)
     }
-    if(target)target.replaceChildren(form)
-    else body.append(form)
-    controls[focusKey].focus()
-    controls[focusKey].select?.()
+    controls.name.focus({preventScroll:true})
   }
-  const nameBar=element('div','dir-heading')
   function factsBlock(title,keys){
     const block=element('section','rf-block',element('h3','',title))
     const list=element('dl','rf-facts dir-facts')
@@ -247,7 +265,7 @@ export function openDirectory(ctx,kind,id=null,options={}){
         else content.textContent='Unassigned'
       }
       value.append(content)
-      if(editable)value.append(editPencil('Edit '+label.toLowerCase(),()=>startEdit([key],value)))
+      cells[key]=value
       list.append(element('div','',element('dt','',label),value))
     }
     block.append(list)
@@ -255,8 +273,7 @@ export function openDirectory(ctx,kind,id=null,options={}){
   }
   const contact=['phone','email','address','notes']
   if(id){
-    if(editable)top.append(editPencil('Edit '+singular+' name',()=>startEdit(['name'],nameBar)))
-    body.append(nameBar)
+    if(editable)top.append(editPencil('Edit '+singular,startEdit))
     const counter=action('View '+people.length.toLocaleString('en-CA')+' '+(people.length===1?'beneficiary':'beneficiaries'),
       ()=>leave(()=>ctx.showLinked(kind,id)),'dir-counter')
     counter.disabled=!people.length
@@ -283,11 +300,9 @@ export function openDirectory(ctx,kind,id=null,options={}){
     actions.append(action('Close',()=>leave()))
   }else{
     for(const key of destinations)item[key]=options[key]||null
-    bottom.classList.add('dir-new-footer')
   }
   document.body.append(dialog)
   dialog.showModal()
-  if(!id)startEdit(['name',...destinations,...contact,'legacy_id'],null)
-  else if(editable&&options.edit)startEdit(['name'],nameBar)
+  if(!id||(editable&&options.edit))startEdit()
   else heading.focus({preventScroll:true})
 }

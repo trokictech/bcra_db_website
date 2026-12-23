@@ -125,7 +125,7 @@ dialog.renewals{width:min(96vw,1080px);padding:24px}
 .dir-table-name,.dir-value,.dir-name{display:flex;align-items:center;gap:10px;justify-content:space-between;min-width:0}
 .dir-table-name .record-link{min-width:0;flex:1 1 auto}
 .dir-table-name .record-link,.dir-arrow,.dir-name h2{overflow-wrap:anywhere;min-width:0}
-.dir-sheet .rf-head-content{flex:1}
+.dir-name{justify-content:flex-start}
 .dir-name .dir-pencil{margin-top:9px}
 .dir-sheet .dir-pencil,.records-grid .dir-pencil{display:inline-grid;place-items:center;flex:none;width:32px;height:32px;border-radius:8px;padding:0;border:1px solid transparent;background:transparent;color:var(--green)}
 .dir-pencil svg{width:16px;height:16px}
@@ -139,12 +139,8 @@ dialog.renewals{width:min(96vw,1080px);padding:24px}
 .dir-sheet .dir-facts{gap:4px}
 .dir-sheet .dir-value{font-variant-numeric:tabular-nums}
 .dir-text{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
-.dir-sheet .dir-editor{width:100%;padding-bottom:4px;white-space:normal}
-.dir-value .dir-editor{margin-block:5px 12px}
-.dir-heading:not(:empty){border-bottom:1px solid var(--border);padding:8px 0 17px}
 .dir-sheet .rf-actions p{margin:0 auto 0 0;flex:1 1 180px}
 .dir-sheet .dir-add{margin-top:12px}
-.dir-sheet .dir-new-footer:has(.rf-feedback:empty){display:none}
 .dir-sheet .rf-feedback:not(:empty):last-of-type{margin-bottom:0}
 @media(max-width:1100px){.record-nav{gap:16px}.record-nav .directory-start::before{left:-14px}}
 @media(max-width:740px){
@@ -152,6 +148,5 @@ dialog.renewals{width:min(96vw,1080px);padding:24px}
   .dir-table-name button.record-link{min-width:65px}
   .dir-sheet .dir-pencil,.records-grid .dir-pencil{width:35px;height:35px}
   .dir-sheet .dir-facts>div{grid-template-columns:minmax(72px,30%) minmax(0,1fr)}
-  .dir-sheet .dir-facts>div:has(.dir-editor){display:block}
-  .dir-value .dir-editor{margin-top:0}
+  .dir-sheet .dir-facts>div:has(.rf-edit-value){grid-template-columns:1fr;row-gap:6px;padding:6px 0}
 }
