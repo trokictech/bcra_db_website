@@ -1,4 +1,4 @@
-import {convertLegacy,readLegacyFiles,legacyFileNames} from './legacy-import.js?v=backup2'
+import {convertLegacy,readLegacyFiles,legacyFileNames} from './legacy-import.js?v=cycles5'
 
 const choose=document.getElementById('backup')
 const note=document.getElementById('feedback')
@@ -30,6 +30,7 @@ choose.onchange=async()=>{
       throw Error()
     const {report:r,legacy_review}=convertLegacy(await readLegacyFiles(files))
     section('Source',r.source)
+    section('Profile notes',r.notes)
     section('Source pledges',r.source_lines)
     section('Converted records',r.candidate_rows)
     const paid=legacy_review.filter(row=>row.paid_on)

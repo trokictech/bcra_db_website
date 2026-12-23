@@ -1,4 +1,4 @@
-import {fold} from './ledger.js?v=studio3'
+import {fold} from './ledger.js?v=cycles5'
 
 const strokes={
   sponsorship:'M9 15l6-6M7 11l-2 2a4.2 4.2 0 0 0 6 6l2-2m4-4 2-2a4.2 4.2 0 0 0-6-6l-2 2',
@@ -10,6 +10,8 @@ const strokes={
   city:'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 0-6 0 3 3 0 0 0 6 0Z',
   manager:'M3 21v-2a6 6 0 0 1 6-6h3a6 6 0 0 1 6 6v2M14.5 6a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM17 11l2 2 4-5',
   partner:'M2 21h20M4 21V4l10-2v19m0-13h6v13M8 7h2M8 11h2M8 15h2m7-3h.3m-.3 4h.3',
+  note:'M5 3h14a1 1 0 0 1 1 1v10l-7 7H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM13 21v-6a1 1 0 0 1 1-1h6M8 8h8M8 12h3',
+  rollover:'M4 7h13l-4-4m4 4-4 4M20 17H7l4 4m-4-4 4-4',
   search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM15 15l6 6',
   close:'M6 6l12 12M18 6 6 18',plus:'M5 12h14M12 5v14',right:'m9 6 6 6-6 6',
   back:'M19 12H5m6-6-6 6 6 6',filter:'M3 6h6m4 0h8M3 17h10m4 0h4M9 4h4v4H9zm4 11h4v4h-4z',
@@ -38,14 +40,6 @@ function button(label,cls,run){
   b.type='button'
   b.onclick=run
   return b
-}
-export function avatar(name,kind){
-  const words=name.trim().split(/\s+/)
-  const initials=(words[0].slice(0,1)+(words.length>1?words.at(-1).slice(0,1):'')).toUpperCase()
-  const color=Array.from(name).reduce((a,c)=>a+c.codePointAt(0),0)%5
-  const el=node('span','ws-avatar hue-'+color,['partner','city'].includes(kind)?symbol(kind):initials)
-  el.setAttribute('aria-hidden','true')
-  return el
 }
 export function cityTags(cities,open){
   const tags=node('div','city-tags')
@@ -235,7 +229,7 @@ export function openAssignments(ctx,{kind,record,selected=[],onSaved}={}){
     next.textContent=review?'Save changes':'Review changes'
     cancel.textContent=review?'Back':'Cancel'
     if(review){
-      preview.replaceChildren(node('p','ac-copy','Only beneficiaries using city defaults will follow these changes. Individual assignments stay in place.'))
+      preview.replaceChildren(node('p','ac-copy','These changes apply to beneficiaries marked “From city”. Individual assignments stay in place.'))
       for(const change of getPlan().payload.changes){
         const city=cityById.get(change.id)
         const row=node('div','ac-change',node('strong','',city.name))

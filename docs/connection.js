@@ -31,7 +31,7 @@ async function post(path, body, token, method='POST') {
       method, headers: {apikey: publishable, 'Content-Type': 'application/json',
         ...(token ? {Authorization: 'Bearer ' + token} : {})},
       cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
-      body: JSON.stringify(body), signal: AbortSignal.timeout(path.endsWith('/dm_import_legacy') ? 90000 : 20000)
+      body: JSON.stringify(body), signal: AbortSignal.timeout(['/dm_import_legacy','/dm_rollover'].some(s=>path.endsWith(s)) ? 90000 : 20000)
     })
   } catch {
     throw Error('Could not reach the server. Check your connection and refresh to verify any changes.')
@@ -73,6 +73,9 @@ export async function records(action,params) {
 }
 export async function directoryRecords(action,params) {
   return authenticated('/rest/v1/rpc/dm_directory',{p_action:action,p_payload:params})
+}
+export async function rollover(params) {
+  return authenticated('/rest/v1/rpc/dm_rollover',{p_payload:params})
 }
 export async function assignCities(params) {
   return authenticated('/rest/v1/rpc/dm_assign_cities',{p_payload:params})

@@ -1,5 +1,5 @@
-import {openAssignments,cityTags,symbol} from './assignments.js?v=studio3'
-import {editSlots} from './record-forms.js?v=profiles4'
+import {openAssignments,cityTags,symbol} from './assignments.js?v=cycles5'
+import {editSlots} from './record-forms.js?v=cycles5'
 
 /* Shared directory data is scoped to the open organization. A manager is
    a field contact. Editing a contact never changes sign-in permissions. */
@@ -287,7 +287,7 @@ export function openDirectory(ctx,kind,id=null,options={}){
     body.append(counter)
     if(isCity){
       factsBlock('Default assignments',destinations)
-      body.append(element('p','rf-note','New beneficiaries inherit these assignments. Individual overrides stay in place.'))
+      body.append(element('p','rf-note','Changing a city assignment updates everyone marked “From city”. Anyone marked “Individual” keeps their own assignment.'))
     }
     factsBlock(isCity?'City details':'Contact information',[...contact,'legacy_id'])
     if(!isCity){

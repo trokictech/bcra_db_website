@@ -1,5 +1,5 @@
-import {importLegacy} from './connection.js?v=studio3'
-import {convertLegacy,readLegacyFiles} from './legacy-import.js?v=studio3'
+import {importLegacy} from './connection.js?v=cycles5'
+import {convertLegacy,readLegacyFiles} from './legacy-import.js?v=cycles5'
 
 function el(tag,css,...children){
   const n=document.createElement(tag)
@@ -78,6 +78,8 @@ export function openLegacy(org,done){
       const add=(key,value)=>list.append(el('dt','',key),el('dd','',number(value)))
       for(const [key,label] of Object.entries(labels))add(label,data[key].length)
       const skipped=report.source_lines.excluded_lines-(report.issues.empty_pledge_placeholder||0)
+      add('Donor notes',report.notes.donors)
+      add('Beneficiary notes',report.notes.beneficiaries)
       add('Missing contracts',data.beneficiaries.length-data.enrollments.length)
       add('Empty placeholders',report.issues.empty_pledge_placeholder||0)
       add('Unaccounted pledges',skipped-data.legacy_review.length)

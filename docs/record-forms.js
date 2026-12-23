@@ -33,7 +33,7 @@ function btn(label,onclick,cls='small'){
 function icon(name){
   const d={
     edit:'m16 4 4 4M4 16 17 3q1.6-1.6 3.5 0t0 3.5L7 20l-4 1 1-5Z',plus:'M12 5v14M5 12h14',
-    close:'M6 6l12 12M6 18 18 6',next:'m9 6 6 6-6 6',link:'M6 18 18 6M7 6h11v11',
+    close:'M6 6l12 12M6 18 18 6',next:'m9 6 6 6-6 6',
     donor:'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM2 21a7 7 0 0 1 14 0M16 7l2 2 4-4',
     beneficiary:'M12 21S2 14 2 8a5.5 5.5 0 0 1 10-3.1A5.5 5.5 0 0 1 22 8c0 6-10 13-10 13Z',
     sponsorship:'m10 13 4-4m-6 1-3 3a4.24 4.24 0 0 0 6 6l3-3M16 14l3-3a4.24 4.24 0 0 0-6-6l-3 3',
@@ -101,6 +101,14 @@ function block(title,...items){
 }
 function sectionTitle(title,action){
   return node('div','rf-between',node('h3','',title),action)
+}
+function coverageDates(r){
+  function date(value){
+    const part=node(value?'time':'span','',dateText(value))
+    if(value)part.setAttribute('datetime',value)
+    return part
+  }
+  return node('span','rf-coverage',date(r.start_on),node('span','rf-range-separator',' – '),date(r.end_on))
 }
 function facts(pairs){
   const dl=node('dl','rf-facts')
@@ -463,25 +471,54 @@ function sectionPencil(label,run){
   return pencil
 }
 
+/* Keep history within reach when an imported note spans several pages.
+   Only the displayed copy is shortened. The editor always uses the original. */
+function profileNote(text){
+  if(!text?.trim())return null
+  const lines=text.split(/\r\n?|\n/)
+  const copy=node('div','rf-note-copy',text)
+  const first=Array.from(lines.slice(0,4).join('\n'))
+  if(lines.length<=4&&first.length<=260)return copy
+  const short=first.slice(0,260).join('').trimEnd()+'…'
+  copy.id='rf-note-'+(++serial)
+  let expanded=false
+  const toggle=btn('Read full note',()=>{
+    expanded=!expanded
+    render()
+    if(expanded)copy.scrollIntoView?.({block:'start'})
+    else toggle.scrollIntoView?.({block:'nearest'})
+  },'rf-note-toggle')
+  toggle.setAttribute('aria-controls',copy.id)
+  function render(){
+    copy.textContent=expanded?text:short
+    toggle.textContent=expanded?'Show less':'Read full note'
+    toggle.setAttribute('aria-expanded',String(expanded))
+  }
+  render()
+  return node('div','rf-long-note',copy,toggle)
+}
+
 function profileFields(c,s,type,r){
   const donor=type==='donor'
   const dl=node('dl','rf-facts rf-contact')
   const details=[]
-  function detail(key,label,value=r[key]){
+  function detail(key,label,value=r[key],source=''){
     const empty=value==null||value===''
     const slot=node('dd','rf-detail-value',value)
-    const tag=r[key+'_inherited']&&!empty?node('small','rf-origin','City default'):null
-    const entry=node('div',empty?'rf-detail is-empty':'rf-detail',node('dt','',label,tag),slot)
+    const title=node('dt','',label)
+    if(source)title.append(node('span','rf-source',source))
+    const entry=node('div',empty?'rf-detail is-empty':'rf-detail',title,slot)
     entry.setAttribute('data-field',key)
     dl.append(entry)
-    details.push({key,label,slot,empty})
+    details.push({key,label,slot,empty,entry})
   }
   function related([key,label,table,target]){
     const id=r[key+'_id'], linked=c.d[table]?.find(x=>x.id===id)
-    if(!linked){detail(key,label);return}
-    const link=btn(linked.name,()=>s.go(target,id),'rf-related')
-    link.append(icon('link'))
-    detail(key,label,link)
+    const inherited=r[key+'_inherited']
+    const source=key!=='city'&&r.city_id&&id&&typeof inherited==='boolean'
+      ?(inherited?'From city':'Individual'):''
+    const value=linked?btn(linked.name,()=>s.go(target,id),'rf-related'):r[key]
+    detail(key,label,value,source)
   }
   if(donor){
     detail('company','Company')
@@ -497,7 +534,7 @@ function profileFields(c,s,type,r){
   if(donor)detail('city','City')
   detail('address','Address')
   if(!donor)directoryKeys.slice(1).forEach(related)
-  detail('notes','Notes')
+  detail('notes','Notes',profileNote(r.notes))
   const title='Contact information'
   const section=node('section','rf-block rf-details')
   const header=sectionTitle(title)
@@ -507,16 +544,13 @@ function profileFields(c,s,type,r){
 
   function edit(slots){
     const focus=textField(r.kind==='family'?'Family name':'Display name',r.display_name,255,true)
-    slots.replace(s.body,section)
-    slots.replace(section,sectionTitle(title),focus.rfWrap,dl)
-    const inputs={display_name:focus}
     const directory=donor?null:directoryFields(c,r)
-    for(const {key,label,slot} of details){
-      const linked=directory?.inputs[key]
-      if(linked){
-        slots.value(slot,linked,label)
-        continue
-      }
+    const fields=details.filter(({key})=>!directory?.inputs[key])
+    slots.replace(s.body,section)
+    slots.replace(section,sectionTitle(title),focus.rfWrap,dl,...(directory?[directory.view]:[]))
+    if(directory)slots.replace(dl,...fields.map(({entry})=>entry))
+    const inputs={display_name:focus}
+    for(const {key,label,slot} of fields){
       const kind={email:r.email?'text':'email',phone:'tel',address:'textarea',notes:'textarea',
         adults:'number',children:'number',dob:'date'}[key]||'text'
       const limit={phone:100,email:320,address:1000,notes:8000}[key]||255
@@ -549,7 +583,7 @@ function contractSection(c,s,record,e,allowPromotion){
   const label=e?programNames[e.program]+' contract':'Contract missing'
   const section=node('section','rf-block rf-contract')
   const header=sectionTitle(label)
-  const list=facts(e?[['Dates',spanText(e)],['Program ID',e.legacy_id],['School',e.school],['GPA',e.gpa]]:
+  const list=facts(e?[['Dates',coverageDates(e)],['Program ID',e.legacy_id],['School',e.school],['GPA',e.gpa]]:
     [['Original program',programNames[record.legacy_program]],['Program ID',record.legacy_id]])
   list.className='rf-facts rf-contact'
   section.append(header,list)
@@ -615,19 +649,54 @@ function nextCoverage(c,active,sponsorships){
   return {...options,start_on:start,end_on:end}
 }
 
-/* Preserve chronology and the link to each agreement. Only a run with
-   the same enrollment and sponsor identities shares a heading. */
-function sponsorshipHistory(c,s,sponsorships,grouped){
-  const header=sectionTitle('Sponsorship history')
+/* New records start in the section header. The disclosure stays below the
+   rows it controls and keeps its focus when the history is collapsed. */
+function profileHistory(title,rows,empty,action,build,keep=()=>false){
+  const header=sectionTitle(title,action)
   const list=node('div','rf-period-list')
   const section=node('section','rf-block rf-history rf-periods',header,list)
-  if(!sponsorships.length){
-    list.append(node('p','rf-empty','No sponsorships recorded.'))
-    return section
+  if(rows.length)header.firstElementChild.append(node('span','rf-count',rows.length.toLocaleString('en-CA')))
+  const compact=rows.map((row,i)=>i<3||keep(row))
+  const hidden=compact.filter(show=>!show).length
+  let expanded=hidden<2
+  const toggle=btn('',()=>{
+    expanded=!expanded
+    const firstNew=render()
+    const target=firstNew||toggle
+    target.focus({preventScroll:true})
+    target.scrollIntoView?.({block:'nearest'})
+  },'rf-period-toggle')
+  if(hidden>=2){
+    list.id='rf-periods-'+(++serial)
+    toggle.setAttribute('aria-controls',list.id)
+    section.append(toggle)
   }
-  header.firstElementChild.append(node('span','rf-count',sponsorships.length.toLocaleString('en-CA')))
+  function render(){
+    const label=expanded?'Show fewer':'Show '+hidden+' more'
+    toggle.setAttribute('aria-expanded',String(expanded))
+    toggle.setAttribute('aria-label',label+' '+(title==='Sponsorship history'?'sponsorship periods':title.toLowerCase()))
+    toggle.replaceChildren(label,icon('next'))
+    list.replaceChildren()
+    let previous,firstNew
+    for(const [i,row] of rows.entries()){
+      if(!expanded&&!compact[i])continue
+      const item=build(row,previous,list)
+      list.append(item)
+      if(!compact[i]&&!firstNew)firstNew=item
+      previous=row
+    }
+    return firstNew
+  }
+  if(rows.length)render()
+  else list.append(node('p','rf-empty',empty))
+  return section
+}
+
+/* Only consecutive periods with the same enrollment and sponsor
+   identities share a heading, even when intervening rows are folded. */
+function sponsorshipHistory(c,s,sponsorships,grouped,action){
   let previous,group=0
-  const entries=sponsorships.map((r,i)=>{
+  const entries=sponsorships.map(r=>{
     const pledges=grouped.get(r.id)||[]
     const co=pledges.map(p=>p.donor_id).filter(id=>id!==r.primary_donor_id).sort()
     const ids=[r.primary_donor_id,...co]
@@ -636,40 +705,21 @@ function sponsorshipHistory(c,s,sponsorships,grouped){
     const name=ids.map(id=>c.donor.get(id)?.display_name||'Unknown sponsor').join(' & ')
     const program=programNames[c.contract.get(r.enrollment_id)?.program]
     const pledged=total(pledges),due=pledged-total(pledges,'allocated_minor')
-    return {r,group,name,program,pledged,due,compact:i<3||due!==0||!pledged}
+    return {r,group,name,program,pledged,due}
   })
-  const hidden=entries.filter(x=>!x.compact).length
-  let expanded=hidden<2
-  const toggle=btn('',()=>{expanded=!expanded;render()},'rf-period-toggle')
-  list.id='rf-periods-'+(++serial)
-  toggle.setAttribute('aria-controls',list.id)
-  if(hidden>=2)header.append(toggle)
-  function render(){
-    toggle.setAttribute('aria-expanded',String(expanded))
-    toggle.replaceChildren(expanded?'Show fewer':'Show '+hidden+' more',icon('next'))
-    toggle.title=expanded?'Keep the three latest periods and all outstanding balances':'Show '+hidden+' more paid periods'
-    list.replaceChildren()
-    let current
-    for(const entry of entries){
-      if(!expanded&&!entry.compact)continue
-      const {r,group,name,program,pledged,due}=entry
-      if(current!==group){
-        const title=node('div','rf-period-title',node('strong','',name),program?node('span','',program):null)
-        list.append(title)
-        current=group
-      }
-      const span=spanText(r)
-      const amount=pledged?c.money(due||pledged):'—'
-      const status=!pledged?'No pledge':due?'Due':'Paid'
-      const period=btn('',()=>s.go('sponsorship',r.id),'rf-period')
-      period.setAttribute('aria-label',together(name,program,span,amount+' '+status.toLowerCase()))
-      period.append(node('span','rf-coverage',span),node('strong','rf-amount',amount),
-        node('span','rf-state'+(due?' rf-due':pledged?' rf-paid':''),status),icon('next'))
-      list.append(period)
-    }
+  function build({r,group,name,program,pledged,due},prior,list){
+    if(prior?.group!==group)
+      list.append(node('div','rf-period-title',node('strong','',name),program?node('span','',program):null))
+    const amount=pledged?c.money(due||pledged):'-'
+    const status=!pledged?'No pledge':due?'Due':'Paid'
+    const period=btn('',()=>s.go('sponsorship',r.id),'rf-period')
+    period.setAttribute('aria-label',together(name,program,spanText(r),amount+' '+status.toLowerCase()))
+    period.append(coverageDates(r),node('strong','rf-amount',amount),
+      node('span','rf-state'+(due?' rf-due':pledged?' rf-paid':''),status),icon('next'))
+    return period
   }
-  render()
-  return section
+  return profileHistory('Sponsorship history',entries,'No sponsorships recorded.',action,build,
+    entry=>entry.due!==0||!entry.pledged)
 }
 
 function profile(c,s,type,record,defaults){
@@ -677,8 +727,12 @@ function profile(c,s,type,record,defaults){
   const {body,actions,go,buttonFor}=s
   function shortcut(label,t,opts){
     const button=buttonFor(label,t,null,opts,'rf-add')
+    if(t==='sponsorship'){
+      button.setAttribute('aria-label',label)
+      button.replaceChildren(node('span','','Add',node('span','rf-add-kind',' sponsorship')))
+    }
     button.prepend(icon('plus'))
-    return node('div','rf-history-action',button)
+    return button
   }
   const edit=(extra={})=>buttonFor('Edit '+names[type].toLowerCase(),type,record.id,{...extra,edit:true},'')
   const funds=pledges=>{
@@ -693,7 +747,8 @@ function profile(c,s,type,record,defaults){
     const amountMinor=total(commitments),due=amountMinor-total(commitments,'allocated_minor')
     const name=ward.get(r.beneficiary_id)?.display_name
     const role=r.primary_donor_id===record.id?'Primary':'Co-sponsor'
-    const entry=row(name,together(role,spanText(r)),due?money(due)+' due':money(amountMinor)+' paid',()=>go('sponsorship',r.id))
+    const term=node('span','rf-donor-term',coverageDates(r),node('span','',role))
+    const entry=row(name,term,due?money(due)+' due':money(amountMinor)+' paid',()=>go('sponsorship',r.id))
     if(due)entry.className+=' has-balance'
     return entry
   }
@@ -706,10 +761,12 @@ function profile(c,s,type,record,defaults){
     if(outstanding>0)summary.lastElementChild.className='has-balance'
     body.append(summary)
     profileFields(c,s,type,record)
-    body.append(timeline('Sponsorships',promises,({p,r})=>sponsorLink(r,[p]),'No sponsorships for this donor.'))
-    if(canEdit)body.append(shortcut('Add sponsorship','sponsorship',{donor_id:record.id}))
-    body.append(timeline('Donations',gifts,g=>row(dateText(g.received_on),g.reference,money(g.amount_minor),()=>go('donation',g.id)),'No donations recorded.'))
-    if(canPay)body.append(shortcut('Record donation','donation',{donor_id:record.id}))
+    body.append(profileHistory('Sponsorships',promises,'No sponsorships for this donor.',
+      canEdit&&shortcut('Add sponsorship','sponsorship',{donor_id:record.id}),
+      ({p,r})=>sponsorLink(r,[p]),({p})=>balance(p)!==0))
+    body.append(profileHistory('Donations',gifts,'No donations recorded.',
+      canPay&&shortcut('Record donation','donation',{donor_id:record.id}),
+      g=>row(dateText(g.received_on),g.reference,money(g.amount_minor),()=>go('donation',g.id))))
   }else if(type==='beneficiary'){
     const contracts=c.contractsFor(record.id)
     const active=contracts.find(x=>x.id===defaults.enrollment_id)||contracts.find(e=>e.start_on<=today&&(!e.end_on||e.end_on>=today))||contracts[0]
@@ -730,12 +787,12 @@ function profile(c,s,type,record,defaults){
       contractSection(c,s,record,e,promote)
     }
     if(!active)contractSection(c,s,record,null,false)
-    body.append(sponsorshipHistory(c,s,sponsorships,grouped))
+    let action
     if(canEdit){
       const preferred=contracts.find(e=>e.start_on<=today&&(!e.end_on||e.end_on>=today))||contracts[0]
-      if(preferred)body.append(shortcut('Add sponsorship','sponsorship',nextCoverage(c,preferred,sponsorships)))
-      else body.append(shortcut('Add sponsorship','sponsorship',{beneficiary_id:record.id}))
+      action=shortcut('Add sponsorship','sponsorship',preferred?nextCoverage(c,preferred,sponsorships):{beneficiary_id:record.id})
     }
+    body.append(sponsorshipHistory(c,s,sponsorships,grouped,action))
   }else if(type==='sponsorship'){
     const pledges=c.commitments(record)
     const e=contract.get(record.enrollment_id)
@@ -785,6 +842,9 @@ const directoryKeys=[
 ]
 function directoryFields(c,r){
   const inputs={},fallback={},records={}
+  const help=node('small','rf-hint rf-assignment-help',
+    '“From city” follows the city’s assignments automatically. Choose a name to assign it to this beneficiary only. Changing cities resets both choices.')
+  help.id='rf-assignment-help-'+(++serial)
   for(const [key,label,table] of directoryKeys){
     const list=c.d[table]||[], current=r?.[key+'_id']
     records[key]=new Map(list.map(x=>[x.id,x]))
@@ -799,13 +859,15 @@ function directoryFields(c,r){
       options.unshift([current,r[key]||'Previously assigned'])
     }
     inputs[key]=choice(label,[['','Unassigned'],...options],value,false)
+    inputs[key].setAttribute('aria-describedby',help.id)
+    inputs[key].rfWrap.setAttribute('data-field',key)
     fallback[key]=inputs[key].firstChild
   }
   const city=()=>records.city.get(inputs.city.value)
   function defaults(reset){
     for(const key of ['manager','local_organization']){
       const assigned=records[key].get(city()?.[key+'_id'])
-      fallback[key].textContent=assigned?assigned.name+' (city default)':'Unassigned'
+      fallback[key].textContent=city()?'From city · '+(assigned?.name||'Unassigned'):'Unassigned'
       if(reset)inputs[key].value=''
     }
   }
@@ -824,7 +886,7 @@ function directoryFields(c,r){
     }
     return payload
   }
-  return {inputs,read,view:node('div','rf-linked',inputs.city.rfWrap,pair(inputs.manager,inputs.local_organization))}
+  return {inputs,read,view:node('div','rf-linked',inputs.city.rfWrap,pair(inputs.manager,inputs.local_organization),help)}
 }
 
 function contactForm(c,s,type,opts){

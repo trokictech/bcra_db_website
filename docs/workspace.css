@@ -16,7 +16,7 @@
 .setting-list button{justify-content:flex-start;gap:15px;padding:14px 16px}
 .inside-org .frame{width:min(95%,1940px)}
 .inside-org .bar{padding-block:13px}
-.inside-org .shell{padding-block:30px 48px}
+.inside-org .shell{padding-block:23px 36px}
 .inside-org .bar .brand{font-weight:780;letter-spacing:.065em;gap:11px}
 .inside-org .bar .brand span{font-weight:550}
 .inside-org #identity{font-size:.8rem}
@@ -41,7 +41,7 @@
 .ws-content{min-width:0}
 .compact-nav{display:none}
 .workspace-head,.ws-title,.ws-buttons,.ws-tool-row,.filter-row,.record-pager,.filtered-summary,.renew-controls,.selected-bar{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
-.workspace-head{justify-content:space-between;gap:14px;margin:2px 0 23px}
+.workspace-head{justify-content:space-between;gap:12px;margin:2px 0 16px}
 .workspace .workspace-head h1{font-size:clamp(1.7rem,2.25vw,2.15rem);line-height:1.28}
 .ws-title{gap:13px}
 .workspace .ws-buttons button,.record-tools :is(select,button,input),.record-pager select,.renew-controls select{
@@ -52,8 +52,8 @@
 .ws-buttons .primary{background:var(--green);color:white}
 .ws-message{margin-bottom:14px}
 .workspace svg{flex-shrink:0}
-.record-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
-.record-metrics .metric{display:grid;justify-content:stretch;align-content:start;align-items:start;text-align:left;gap:5px;padding:16px clamp(13px,1.35vw,22px);border-radius:14px;border:1px solid #e2e8e9;box-shadow:0 2px 5px #14263c03}
+.record-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.record-metrics .metric{display:grid;justify-content:stretch;align-content:start;align-items:start;text-align:left;gap:3px;padding:12px clamp(13px,1.2vw,19px);border-radius:14px;border:1px solid #e2e8e9;box-shadow:0 2px 5px #14263c03}
 .metric span,.metric small{display:flex;align-items:center;color:#556a70;font-size:.82rem;line-height:1.4;font-weight:600;gap:7px}
 .metric span svg{color:var(--green);width:16px;height:16px}
 .metric strong{font-variant-numeric:tabular-nums;font-size:clamp(1.25rem,1.84vw,1.86rem);font-weight:730;letter-spacing:-.04em;overflow-wrap:anywhere}
@@ -61,7 +61,7 @@
 .metric:nth-child(3) strong{color:var(--green)}
 .metric:last-child strong,.records-grid .warn{color:#975814}
 .data-panel{min-width:0;background:#fff;border:1px solid #e0e7e7;box-shadow:0 2px 5px #14263c04;border-radius:16px;overflow:hidden}
-.record-tools{padding:17px 20px}
+.record-tools{padding:14px 17px}
 .ws-tool-row .filter-row{flex:1 1 590px}
 .record-tools select,.renew-controls select{max-width:min(245px,100%);padding-inline:10px 5px;color:#3f575a;font-weight:550}
 .ws-search,.ac-search{position:relative;flex:1 1 210px;max-width:440px;min-width:0}
@@ -82,7 +82,7 @@
 .grid-scroll{overflow:auto;max-height:70vh;scrollbar-color:#bccccc #f5f8f8;scrollbar-width:thin}
 .grid-scroll:focus-visible{outline-offset:-3px}
 .records-grid{border-collapse:separate;border-spacing:0;width:100%;font-size:.86rem;text-align:left;line-height:1.42;font-variant-numeric:tabular-nums}
-.records-grid th,.records-grid td{padding:14px 12px;border-bottom:1px solid #edf0f1;vertical-align:middle;max-width:270px;overflow-wrap:anywhere}
+.records-grid th,.records-grid td{padding:10px;border-bottom:1px solid #edf0f1;vertical-align:middle;max-width:270px;overflow-wrap:anywhere}
 .records-grid th{position:sticky;top:0;z-index:1;background:#f5f8f9;white-space:nowrap;font-size:.77rem;font-weight:640;letter-spacing:.01em;color:#526469;padding-block:12px}
 .records-grid th:first-child,.records-grid td:first-child{padding-left:20px}
 .records-grid :is(th,td):last-child{padding-right:18px}
@@ -119,13 +119,24 @@ dialog.renewals{width:min(96vw,1080px);padding:24px}
 .history-dialog .summary-list{font-variant-numeric:tabular-nums}
 
 /* Directory and profile rows */
-.ws-avatar,.ac-badge{display:inline-grid;place-items:center;width:34px;height:34px;flex:none;border-radius:50%;background:#dff2eb;color:#12634f;font-weight:750;font-size:.76rem}
-.hue-1{background:#eeeafa;color:#615299}
-.hue-2{background:#e4effc;color:#366896}
-.hue-3{background:#fff0dd;color:#8d581d}
-.hue-4{background:#e3f2f3;color:#286b79}
-.records-grid button.person-name{display:flex;gap:11px;min-width:156px}
-.person-name+small{padding-left:45px}
+.with-note,.review-age,.note-title{display:flex;align-items:center;gap:6px}
+.with-note{min-width:126px}
+.with-note>span,.records-grid .with-note .record-link{min-width:0;overflow-wrap:anywhere}
+.records-grid button.note-peek{
+  background:#fff3d8;color:#885311;flex:none;display:grid;place-items:center;
+  width:26px;height:26px;border-radius:7px;outline-offset:1px
+}
+.records-grid button.note-peek:hover:enabled{background:#fae2a7;color:#64400b}
+.note-peek svg{width:16px;height:16px}
+dialog.record-note{padding:0;width:min(94vw,560px)}
+.note-title{justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border)}
+.note-title h2{font-family:inherit;font-size:1.15rem;font-weight:730;letter-spacing:-.02em}
+.note-title .bare{flex:none;background:#f1f5f6;color:#4c6264}
+.record-note p{white-space:pre-wrap;overflow-wrap:anywhere;max-height:60dvh;overflow:auto;
+  color:#2a4043;padding:18px 22px 24px;line-height:1.65}
+.review-age{font-weight:690;color:#8b5414}
+.review-age span{background:#fff3de;padding:3px 6px;border-radius:6px;font-size:.72rem}
+.ac-badge{display:inline-grid;place-items:center;width:34px;height:34px;flex:none;border-radius:10px;background:#dff2eb;color:#12634f}
 .records-grid button.cities-preview,.city-tags,.ac-selected{display:flex;align-items:center;justify-content:flex-start;gap:6px;flex-wrap:wrap}
 .records-grid button.cities-preview{min-width:148px}
 .city-mini,.city-more,.city-none,.rf-sheet button.city-tag,.ac-chip{
@@ -220,8 +231,7 @@ dialog.city-modal{width:min(94vw,560px);max-width:100vw;max-height:96dvh;overflo
   .compact-nav .org-back{padding:8px}
   .mobile-views{height:38px;width:auto;max-width:68%;font-size:.88rem;font-weight:650;padding-left:10px}
   .workspace-head{margin:0 0 16px}
-  .records-grid td,.records-grid th{padding:12px 10px}
-  .records-grid button.person-name{min-width:135px}
+  .records-grid td,.records-grid th{padding:10px 9px}
   .records-grid td.cell-action,.records-grid th.cell-action{position:sticky;right:0;box-shadow:-7px 0 10px -9px #122f3236;padding-inline:6px}
   .records-grid td.cell-action{background:#fff}
   .records-grid th.cell-action{z-index:2}
@@ -297,4 +307,105 @@ dialog.city-modal{width:min(94vw,560px);max-width:100vw;max-height:96dvh;overflo
   .ac-lead,.ac-bottom{padding-block:8px}
   .ac-buttons{margin-top:6px}
   .ac-lead .ac-badge{display:none}
+}
+
+/* Keep the cycle summary, filtering and final decision in view while
+   scrolling the list. A narrow screen groups each agreement into one row. */
+dialog.cycle-dialog{
+  --cycle-pad:clamp(16px,2.1vw,26px);
+  width:min(95vw,1120px);max-width:100vw;max-height:93dvh;padding:0;
+  border-radius:18px;box-shadow:0 18px 70px #082a2a36;overscroll-behavior:contain
+}
+.cycle-dialog[open]{display:flex;flex-direction:column}
+.cycle-dialog h2,.renewals h2{font:745 1.48rem/1.28 Manrope,"Segoe UI",sans-serif;letter-spacing:-.03em}
+.cycle-dialog h2{padding:20px var(--cycle-pad) 0}
+.cycle-body{display:flex;flex-direction:column;min-height:0}
+.cycle-body:empty{padding-top:18px}
+.cycle-dates,.cycle-bar,.cycle-tabs,.cycle-foot,.cycle-verify{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.cycle-dates{margin:7px var(--cycle-pad) 0;color:#425d61;font-size:.94rem;line-height:1.5;font-weight:570}
+.cycle-dates span{color:#677d82}
+.cycle-dates strong{color:#09634c}
+.cycle-caption{margin:6px var(--cycle-pad) 14px;font-size:.84rem;color:#546b70}
+.cycle-caution{display:block;color:#844809;background:#fff4de;line-height:1.5;padding:8px 12px;margin-top:9px;border-radius:8px}
+.cycle-bar{margin:0 var(--cycle-pad) 16px}
+.cycle-tabs{gap:2px;padding:3px;border-radius:10px;background:#eff3f4;margin-right:auto}
+.cycle-tabs button{flex:1 0 auto;border:0;border-radius:8px;background:transparent;color:#52696e;font-size:.81rem;padding:7px 11px}
+.cycle-tabs button:hover:enabled{background:#e1eceb}
+.cycle-tabs button[aria-pressed=true]{background:white;color:var(--green);box-shadow:0 1px 5px #1a3c4220;font-weight:730}
+.cycle-dialog button:disabled{cursor:default;opacity:.53}
+.cycle-dialog :is(select,input:not([type=checkbox])){width:auto;height:37px;min-width:0;border-radius:8px;font-size:.84rem;padding:0 10px}
+.cycle-bar input[type=search]{flex:1 1 160px;max-width:240px}
+.cycle-dialog .grid-scroll{min-height:105px;max-height:55dvh;overflow:auto;overscroll-behavior:contain;border-top:1px solid #e3ebea}
+.cycle-dialog .records-grid th{background:#f5f8f8}
+.cycle-dialog .records-grid :is(th,td):first-child{padding-left:var(--cycle-pad)}
+.cycle-dialog .records-grid :is(th,td):last-child{padding-right:var(--cycle-pad)}
+.cycle-dialog .cycle-choose{width:46px;padding-right:6px}
+.cycle-person{min-width:145px}
+.cycle-person strong{font-weight:690;line-height:1.45}
+.cycle-ref,.cycle-split{display:block;margin-top:1px;color:var(--muted);font-size:.75rem}
+.cycle-sponsor{min-width:132px}
+.cycle-sponsor div+div{margin-top:5px}
+.cycle-action{font-weight:650;width:21%;color:var(--green)}
+.cycle-action select{width:100%;max-width:190px;font-weight:610;color:inherit;background:#fff}
+.cycle-action.warn select{border-color:#e5c79c;background:#fff7e9}
+.cycle-skip{color:#596a70;font-weight:550}
+.cycle-dialog .numeric{font-weight:640}
+.cycle-verify{justify-content:flex-end;padding:12px var(--cycle-pad);margin:0;background:#f3f8f6;font-size:.86rem;gap:12px}
+.cycle-verify input:not([type=checkbox]){width:136px;font-size:.91rem;letter-spacing:.04em}
+.cycle-foot{justify-content:flex-end;border-top:1px solid var(--border);padding:14px var(--cycle-pad) 16px}
+.cycle-foot .bare{font-size:.82rem;color:var(--green)}
+.cycle-message{flex:1 1 220px;font-size:.83rem;line-height:1.5;color:#39565a;font-weight:610;overflow-wrap:anywhere}
+.cycle-foot button{flex:none}
+.cycle-body>:not(.grid-scroll),.cycle-foot,.cycle-dialog h2{flex-shrink:0}
+@media(max-width:940px){
+  .cycle-tabs{flex-basis:100%}
+  .cycle-bar input[type=search]{max-width:none}
+  .cycle-message{order:-1;flex-basis:100%}
+  .cycle-foot .bare:first-child{margin-right:auto}
+}
+@media(max-width:720px){
+  dialog.cycle-dialog{width:100vw;max-height:100dvh;border-radius:15px;--cycle-pad:14px}
+  .cycle-dialog h2{font-size:1.23rem;padding-top:15px}
+  .cycle-dates{font-size:.84rem;gap:3px 7px;margin-top:5px}
+  .cycle-caption{font-size:.78rem;margin:5px var(--cycle-pad) 10px;line-height:1.43}
+  .cycle-bar{gap:6px;margin-bottom:10px}
+  .cycle-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
+  .cycle-tabs button{white-space:normal;font-size:.75rem;padding:6px 2px;height:100%}
+  .cycle-dialog .cycle-bar input[type=search]{flex:1 1 130px;min-width:0;font-size:.84rem}
+  .cycle-bar select{flex:1 1 90px;max-width:42%}
+  .cycle-bar button:not(.cycle-tabs button){font-size:.76rem;padding:8px}
+  .cycle-dialog .records-grid,.cycle-dialog tbody,.cycle-dialog thead{display:block}
+  .cycle-dialog thead{position:sticky;top:0;z-index:1}
+  .cycle-dialog .records-grid thead tr{display:block}
+  .cycle-dialog .records-grid thead th:not(.cycle-choose){position:absolute;clip-path:inset(50%);height:1px;width:1px;padding:0}
+  .cycle-dialog .records-grid th.cycle-choose{display:flex;align-items:center;width:100%;gap:10px;padding:9px var(--cycle-pad)}
+  .cycle-dialog .cycle-choose:has([title="Select visible renewals only"])::after{content:"Select visible renewals"}
+  .cycle-dialog .cycle-choose:has([title="Select visible contract endings"])::after{content:"Select visible endings"}
+  .cycle-dialog tbody tr{
+    display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"check person program" "check sponsor amount" "check action action";
+    gap:4px 0;padding:11px var(--cycle-pad);align-items:center;border-bottom:1px solid var(--border)
+  }
+  .cycle-dialog .records-grid tbody tr td{display:block;max-width:none;min-width:0;width:auto;padding:0;border:0}
+  .cycle-dialog .records-grid tbody tr .cycle-choose{grid-area:check;align-self:start;padding:1px 10px 0 0}
+  .cycle-dialog .cycle-person{grid-area:person}
+  .cycle-ref{display:inline;margin-left:6px}
+  .cycle-dialog .cycle-sponsor{grid-area:sponsor;color:#52696e}
+  .cycle-dialog .cycle-program{grid-area:program;text-align:right;font-size:.77rem;color:var(--muted)}
+  .cycle-dialog .records-grid tbody tr .numeric{grid-area:amount;text-align:right;padding-left:10px}
+  .cycle-dialog .cycle-action{grid-area:action;font-size:.8rem}
+  .cycle-dialog .cycle-action select{width:100%;max-width:none;margin-top:2px;height:36px}
+  .cycle-verify{justify-content:space-between;gap:5px;padding-block:9px;font-size:.8rem}
+  .cycle-verify input:not([type=checkbox]){width:117px}
+  .cycle-foot{padding-block:10px max(12px,env(safe-area-inset-bottom));gap:6px}
+  .cycle-foot :is(button.small,button.bare){font-size:.78rem;min-height:36px;padding:6px 8px}
+  .cycle-message{font-size:.78rem}
+}
+@media(max-width:470px){
+  .cycle-dialog .cycle-bar input[type=search]{flex-basis:100%}
+  .cycle-dialog .cycle-bar select{max-width:none}
+  .cycle-dialog .cycle-foot button.bare{padding-inline:3px}
+}
+@media(max-height:650px){
+  .cycle-body{min-height:auto}
+  .cycle-dialog .grid-scroll{min-height:165px}
 }

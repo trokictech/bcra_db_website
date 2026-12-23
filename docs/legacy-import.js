@@ -27,6 +27,13 @@ function text(value) {
   if (typeof value !== 'string' && typeof value !== 'number') return null
   return String(value).replace(/\0/g,'').trim() || null
 }
+function profileNote(value) {
+  if (value==null) return null
+  /* PostgreSQL counts Unicode characters. Each can take up to two UTF-16 units. */
+  if (typeof value!=='string' || value.length>16000 || /[\0\uD800-\uDFFF]/u.test(value) || [...value].length>8000)
+    throw Error('Check the format and length of a legacy profile note.')
+  return value.trim() ? value : null
+}
 function joined(parts,sep=' ') {
   return parts.map(text).filter(Boolean).join(sep) || null
 }
@@ -104,7 +111,7 @@ export function convertLegacy(files,uuid=()=>crypto.randomUUID()) {
     output.donors.push({
       id,legacy_id:key,display_name:name || 'Legacy donor '+key,
       qbid:text(row.qbid),company:text(row.company),email:text(row.email),
-      phone:text(row.phone),city:text(row.city),
+      phone:text(row.phone),city:text(row.city),notes:profileNote(row.note),
       address:joined([row.street,row.city,row.state,row.zip,row.country],', ')
     })
   }
@@ -137,7 +144,7 @@ export function convertLegacy(files,uuid=()=>crypto.randomUUID()) {
         id:beneficiary_id,legacy_id:key,legacy_program:program,display_name:name,kind:family?'family':'person',dob,
         adults:familyCount(row.adults),children:familyCount(row.children),
         phone:text(row.phone),email:text(row.email),address:text(row.address),city:text(city?.name),
-        manager:display(manager),local_organization:text(local?.name)
+        manager:display(manager),local_organization:text(local?.name),notes:profileNote(row.note)
       })
       const start=date(row.contract?.start), end=date(row.contract?.end)
       let enrollment_id=null
@@ -246,7 +253,8 @@ export function convertLegacy(files,uuid=()=>crypto.randomUUID()) {
   lines.excluded_lines=lines.pledges+lines.copledges-output.pledges.length
   lines.excluded_payment_lines=lines.with_payment_date-output.donations.length
   const candidate_rows=Object.fromEntries(Object.entries(output).map(([k,rows])=>[k,rows.length]))
-  output.report={source,source_lines:lines,candidate_rows,issues,review,programs:stats,
+  const notes=Object.fromEntries(['donors','beneficiaries'].map(k=>[k,output[k].filter(row=>row.notes!==null).length]))
+  output.report={source,source_lines:lines,notes,candidate_rows,issues,review,programs:stats,
     withheld_periods:withheld,totals_cad_minor:totals,
     assumptions_to_confirm:[
       'UTC calendar dates from epoch milliseconds.',
