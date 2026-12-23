@@ -135,7 +135,6 @@ button.rf-pencil svg{width:16px;height:16px}
 .rf-contact dt{display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px;color:var(--muted);font-size:.79rem;line-height:1.4;font-weight:500}
 .rf-contact dt label{font:inherit;color:inherit;margin:0}
 .rf-contact dd{margin:0;min-width:0;line-height:1.45;font-weight:550}
-.rf-assignment-help{color:#526871;margin-top:8px;line-height:1.45;text-wrap:pretty}
 .rf-editing .rf-contact dt{font-weight:600;color:var(--ink);margin-bottom:2px}
 .rf-field.rf-edit-value{margin:0;width:100%;white-space:normal}
 .rf-edit-value :is(input,select,textarea){height:42px;padding-inline:11px;font-size:.91rem;font-weight:450;max-width:100%}
@@ -178,13 +177,16 @@ button.rf-note-toggle:hover:enabled{background:none;text-decoration:underline;te
   --rf-section:13px;--rf-label:12px;--rf-value:12px;
   --rf-inset:12px;--rf-gap:22px;--ink:#182c2e;--muted:#52666a
 }
-.rf-sheet .rf-type{font-size:13px;font-weight:550}
+.rf-sheet .rf-type{font-size:12px;font-weight:700;letter-spacing:.065em;text-transform:uppercase}
 .rf-sheet .rf-head h2{font-size:24px;font-weight:700;letter-spacing:-.03em}
 .rf-sheet .rf-body>.rf-block{padding-top:15px}
 .rf-sheet .rf-body>.rf-block:first-child{padding-top:5px}
 .rf-sheet :is(.rf-body,.rf-review)>.rf-block>:is(h3,.rf-between:first-child){
-  min-height:35px;background:#eff3f5;border-radius:7px;padding:0 4px 0 12px;
-  display:flex;align-items:center;margin:0;gap:4px 8px
+  min-height:35px;background:#eff3f5;border-radius:7px;padding:0 4px 0 var(--rf-inset);
+  display:flex;align-items:center;margin:0 calc(0px - var(--rf-inset));gap:4px 8px
+}
+.rf-sheet :is(.rf-body,.rf-review)>.rf-block>:is(.rf-field,.rf-pair,.rf-facts:not(.rf-contact)){
+  margin-inline:var(--rf-inset)
 }
 .rf-sheet .rf-block h3{
   color:#253f42;font-size:var(--rf-section);font-weight:800;letter-spacing:.055em;
@@ -250,8 +252,9 @@ button.rf-note-toggle:hover:enabled{background:none;text-decoration:underline;te
 .rf-admin .rf-coverage{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 5px}
 .rf-admin .rf-coverage time{white-space:nowrap}
 .rf-profile .rf-empty{margin:8px var(--rf-inset) 0}
-.rf-editing .rf-profile .rf-contact{margin:12px 0 0;gap:12px 18px}
-.rf-editing .rf-profile .rf-contact>div{flex-basis:calc(50% - 9px)}
+.rf-editing .rf-profile .rf-contact{margin:12px var(--rf-inset) 0;gap:12px var(--rf-gap)}
+.rf-editing .rf-profile .rf-contact>div{flex-basis:calc((100% - var(--rf-gap)) / 2)}
+.rf-sheet .rf-profile .rf-pair{column-gap:var(--rf-gap)}
 .rf-editing .rf-profile>.rf-block>.rf-between{margin-bottom:13px}
 .rf-editing .rf-profile .rf-field:not(.rf-edit-value){margin-top:12px}
 .rf-editing .rf-profile .rf-contact>div:is([data-field=address],[data-field=company],[data-field=notes]){flex-basis:100%}

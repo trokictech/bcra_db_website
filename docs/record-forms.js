@@ -255,13 +255,14 @@ function picker(label,options,id,onPick=()=>{}){
   return input
 }
 
-function contractDates(start,end,requiredEnd=false){
-  const from=field('Start date',start,'date',{required:true}), to=field('End date',end,'date',{required:requiredEnd})
+function contractDates(start,end,{subject='Contract',requiredEnd=false}={}){
+  const from=field(subject+' start date',start,'date',{required:true})
+  const to=field(subject+' end date',end,'date',{required:requiredEnd})
   const sync=()=>to.min=from.value
   from.oninput=sync
   sync()
   return {from,to,view:pair(from,to),read(){
-    if(to.value && to.value<from.value)invalid(to,'End date must be on or after the start date.')
+    if(to.value && to.value<from.value)invalid(to,subject+' end date must be on or after the start date.')
     return {start_on:from.value,end_on:to.value||null}
   }}
 }
@@ -531,8 +532,8 @@ function profileFields(c,s,type,r,review){
     detail('legacy_id','Donor ID')
     detail('qbid','QuickBooks ID')
   }else if(r.kind==='family'){
-    detail('adults','Adults')
-    detail('children','Children')
+    detail('adults','Adults',r.adults??'Not recorded')
+    detail('children','Children',r.children??'Not recorded')
   }else detail('dob','Date of birth',r.dob?together(dateText(r.dob),
     !review?.ageBand&&review?.age!=null?'Age '+review.age:null):null)
   if(!donor)detail('city','City',directoryLink(c,s,r,directoryKeys[0]))
@@ -559,12 +560,18 @@ function profileFields(c,s,type,r,review){
     if(city){
       const entry=details.find(d=>d.key==='city')
       slots.value(entry.slot,city,entry.label)
-      city.removeAttribute('aria-describedby')
-      const hint=node('small','rf-hint','Changing cities applies the new city’s default manager and local organization. You can adjust both in Administration.')
+      const hint=node('small','rf-hint')
       hint.hidden=true
       hint.id='rf-move-'+(++serial)
       city.setAttribute('aria-describedby',hint.id)
-      city.onchange=()=>{hint.hidden=city.value===original}
+      const applyCity=city.onchange
+      city.onchange=()=>{
+        applyCity()
+        const target=directory.read()
+        const updates=directoryKeys.slice(1).filter(([key])=>(target[key]??null)!==(r[key]??null)||(!target[key]&&r[key+'_id']))
+        hint.hidden=city.value===original||!updates.length
+        hint.textContent=updates.map(([key,label])=>label+' → '+(target[key]||'Unassigned')).join(' · ')
+      }
       entry.slot.append(hint)
     }
     const inputs={display_name:focus}
@@ -612,14 +619,14 @@ function administration(c,s,record,contracts,active,selectedId){
     return node('span','rf-contract-status'+(flag?' row-status flag-'+flag:''),contractLabels[band])
   }
   const term=facts([['Contract status',status(active)],['Contract dates',active?coverageDates(active):null],
-    ['School',active?.school],['GPA',active?.gpa]])
+    ...(active?.program==='student'?[['School',active.school||'Not recorded'],['GPA',active.gpa??'Not recorded']]:[])])
   term.className='rf-facts rf-contact rf-term'
   section.append(header,links,term)
   const edit=(trigger,e,includeAssignments)=>s.inline(trigger,slots=>{
     const fields=[sectionTitle(includeAssignments?'Administration':e?programNames[e.program]+' contract':'Add contract')]
     const directory=includeAssignments?directoryFields(c,record):null
     const original=directory?.read()
-    if(directory)fields.push(directory.assignments,directory.help)
+    if(directory)fields.push(directory.assignments)
     const add=!e&&!includeAssignments
     const program=add?choice('Program',Object.entries(programNames).filter(([k])=>
       (k==='family')===(record.kind==='family')),record.kind==='family'?'family':record.legacy_program==='student'?'student':'orphan'):null
@@ -1032,9 +1039,6 @@ const directoryKeys=[
 ]
 function directoryFields(c,r){
   const inputs={},fallback={},records={}
-  const help=node('small','rf-hint rf-assignment-help',
-    'City defaults update automatically. Choose a different name to override the city default for this beneficiary.')
-  help.id='rf-assignment-help-'+(++serial)
   for(const [key,label,table] of directoryKeys){
     const list=c.d[table]||[], current=r?.[key+'_id']
     records[key]=new Map(list.map(x=>[x.id,x]))
@@ -1049,7 +1053,6 @@ function directoryFields(c,r){
       options.unshift([current,r[key]||'Previously assigned'])
     }
     inputs[key]=choice(label,[['','Unassigned'],...options],value,false)
-    inputs[key].setAttribute('aria-describedby',help.id)
     inputs[key].rfWrap.setAttribute('data-field',key)
     fallback[key]=inputs[key].firstChild
   }
@@ -1057,8 +1060,15 @@ function directoryFields(c,r){
   function defaults(reset){
     for(const key of ['manager','local_organization']){
       const assigned=records[key].get(city()?.[key+'_id'])
-      fallback[key].textContent=city()?'City default · '+(assigned?.name||'Unassigned'):'Unassigned'
-      if(reset)inputs[key].value=''
+      const select=inputs[key], inherited=fallback[key]
+      if(reset)select.value=''
+      inherited.textContent=assigned?.name||'Unassigned'
+      /* Offer the effective contact once. Keep a saved explicit assignment
+         intact if the city happens to have the same contact today. */
+      for(const option of select.children){
+        const duplicate=assigned&&(select.value===assigned.id?option===inherited:option.value===assigned.id)
+        option.hidden=option.disabled=Boolean(duplicate)
+      }
     }
   }
   inputs.city.onchange=()=>defaults(true)
@@ -1076,7 +1086,7 @@ function directoryFields(c,r){
     }
     return payload
   }
-  return {inputs,read,assignments:pair(inputs.manager,inputs.local_organization),help}
+  return {inputs,read,assignments:pair(inputs.manager,inputs.local_organization)}
 }
 
 function contactForm(c,s,type,opts){
@@ -1124,7 +1134,7 @@ function contactForm(c,s,type,opts){
   program.onchange=adapt
   identity.append(program.rfWrap,dob.rfWrap,family)
   adapt()
-  s.body.append(contact,block('Administration',directory.assignments,directory.help,dates.view,study))
+  s.body.append(contact,block('Administration',directory.assignments,dates.view,study))
   s.bind('Add beneficiary',()=>{
     const isFamily=program.value==='family'
     const period=dates.read()
@@ -1181,7 +1191,7 @@ function sponsorshipForm(c,s,r,opts){
   const first=periods[0]
   const start=r?.start_on||opts.start_on||(renew?suggested:[e?.start_on,first?.start_on||suggested].filter(Boolean).sort().pop())
   const end=r?.end_on||opts.end_on||first?.end_on||(renew?moveDays(start,Math.round((Date.parse(renew.end_on)-Date.parse(renew.start_on))/86400000)):'')
-  const dates=contractDates(start,end,true)
+  const dates=contractDates(start,end,{subject:'Sponsorship',requiredEnd:true})
   const campaign=choice('Campaign',c.d.campaigns.map(v=>[v.id,v.name]),existing[0]?.campaign_id||opts.campaign_id)
   const alert=node('div','rf-advice')
   const participant=picker('Beneficiary and contract',programs,enrollment,()=>syncProgram(true))

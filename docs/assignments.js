@@ -229,7 +229,7 @@ export function openAssignments(ctx,{kind,record,selected=[],onSaved}={}){
     next.textContent=review?'Save changes':'Review changes'
     cancel.textContent=review?'Back':'Cancel'
     if(review){
-      preview.replaceChildren(node('p','ac-copy','These changes apply to beneficiaries marked “From city”. Individual assignments stay in place.'))
+      preview.replaceChildren(node('p','ac-copy','Only beneficiaries who follow these city assignments will change. Individual assignments stay in place.'))
       for(const change of getPlan().payload.changes){
         const city=cityById.get(change.id)
         const row=node('div','ac-change',node('strong','',city.name))
