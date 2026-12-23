@@ -1,5 +1,5 @@
 import {openAssignments,cityTags,symbol} from './assignments.js?v=stripes9'
-import {editSlots} from './record-forms.js?v=stripes9'
+import {editSlots,profileNote} from './record-forms.js?v=drawer10'
 
 /* Shared directory data is scoped to the open organization. A manager is
    a field contact. Editing a contact never changes sign-in permissions. */
@@ -267,7 +267,7 @@ export function openDirectory(ctx,kind,id=null,options={}){
         if(related)content.replaceChildren(action(related.name,()=>leave(()=>ctx.open(fields[key][1],related.id)),'dir-arrow'))
         else content.textContent='Unassigned'
       }
-      value.append(content)
+      value.append(key==='notes'&&item.notes?.trim()?profileNote(item.notes):content)
       cells[key]=value
       const empty=!item[key]&&!destinations.includes(key)
       const row=element('div',empty?'rf-detail is-empty':'rf-detail',element('dt','',label),value)
@@ -287,9 +287,9 @@ export function openDirectory(ctx,kind,id=null,options={}){
     body.append(counter)
     if(isCity){
       factsBlock('Default assignments',destinations)
-      body.append(element('p','rf-note','Changing a city assignment updates everyone marked “From city”. Anyone marked “Individual” keeps their own assignment.'))
+      body.append(element('p','rf-note','Changing a city default updates beneficiaries who follow it. Individual assignments stay in place.'))
     }
-    factsBlock(isCity?'City details':'Contact information',[...contact,'legacy_id'])
+    factsBlock(isCity?'City details':'Contact',[...contact,'legacy_id'])
     if(!isCity){
       const title=element('div','rf-between',element('h3','','Assigned cities',element('span','area-count',String(cities.length))))
       if(editable&&data.cities.some(c=>!c.archived)){

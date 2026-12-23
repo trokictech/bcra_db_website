@@ -150,8 +150,6 @@ button.rf-related{
   text-align:left;white-space:normal;overflow-wrap:anywhere
 }
 button.rf-related:hover:enabled{background:none;text-decoration:underline;text-underline-offset:3px}
-.rf-source{font-size:.74rem;font-weight:570;color:#506a73}
-.rf-source::before{content:"·";margin-right:6px}
 .rf-shell:not(.rf-editing) .rf-contact>[data-field=notes]{
   padding:9px 12px;background:#f6f8f9;border-radius:9px
 }
@@ -174,99 +172,266 @@ button.rf-note-toggle:hover:enabled{background:none;text-decoration:underline;te
 }
 .rf-bottom:has(>.rf-feedback:empty):has(>.rf-actions:empty){display:none}
 
-/* Consistent bands separate the profile sections. Fields stay borderless. */
-.rf-profile>.rf-block,.dir-sheet .rf-body>.rf-block{padding-top:14px}
-.rf-profile>.rf-block>.rf-between,.dir-sheet .rf-body>.rf-block>:is(h3,.rf-between){
-  background:#eef3f5;color:#243f47;border-radius:9px;min-height:38px;
-  display:flex;align-items:center;padding:1px 5px 1px 12px;gap:4px 8px;margin:0
+
+/* Shared record, directory and form hierarchy. */
+.rf-sheet{
+  --rf-section:13px;--rf-label:12px;--rf-value:12px;
+  --rf-inset:12px;--rf-gap:22px;--ink:#182c2e;--muted:#52666a
 }
-.rf-profile>.rf-block h3,.dir-sheet .rf-body>.rf-block h3{font-size:1.015rem;font-weight:740;letter-spacing:-.018em}
-.rf-profile .rf-count{color:#425d64;background:#dfe8eb;font-weight:680;line-height:1.4;padding:2px 7px}
-.rf-profile .rf-metrics{gap:12px;padding:11px 13px}
-.rf-profile .rf-metrics>div{flex:1 1 auto;gap:2px}
-.rf-profile .rf-metrics strong{font-size:1.2rem;font-weight:730}
-.rf-profile .rf-metrics span{font-size:.83rem}
-.rf-profile .rf-metrics .has-balance strong{color:#995014}
-.rf-profile .rf-contact,.dir-sheet .rf-contact{gap:8px 20px;margin:9px 12px 0}
-.rf-profile .rf-contact>div,.dir-sheet .rf-contact>div{flex-basis:calc(50% - 10px);gap:1px;font-size:.93rem}
-.rf-profile .rf-contact dt,.dir-sheet .rf-contact dt{font-size:.82rem;color:#526871;font-weight:520}
-.rf-profile .rf-contact dd{font-weight:610}
-.rf-profile .rf-pencil{
-  border:0;flex:none;min-width:36px;height:36px;padding:0;border-radius:9px;background:transparent;color:var(--green)
+.rf-sheet .rf-type{font-size:13px;font-weight:550}
+.rf-sheet .rf-head h2{font-size:24px;font-weight:700;letter-spacing:-.03em}
+.rf-sheet .rf-body>.rf-block{padding-top:15px}
+.rf-sheet .rf-body>.rf-block:first-child{padding-top:5px}
+.rf-sheet :is(.rf-body,.rf-review)>.rf-block>:is(h3,.rf-between:first-child){
+  min-height:35px;background:#eff3f5;border-radius:7px;padding:0 4px 0 12px;
+  display:flex;align-items:center;margin:0;gap:4px 8px
 }
-.rf-profile .rf-pencil:hover:enabled{background:#fff}
-.rf-profile .rf-promote{
+.rf-sheet .rf-block h3{
+  color:#253f42;font-size:var(--rf-section);font-weight:800;letter-spacing:.055em;
+  line-height:1.4;text-transform:uppercase;overflow-wrap:anywhere
+}
+.rf-sheet .rf-block :is(.rf-count,.area-count){
+  background:none;text-transform:none;letter-spacing:0;vertical-align:1px;
+  color:var(--muted);font-size:12px;font-weight:550;padding:0;margin-left:8px;line-height:18px
+}
+.rf-sheet :is(.rf-contact dt,.rf-facts dt,.rf-metrics span,.rf-field>label,.rf-total-wrap>span:first-child){
+  font-size:var(--rf-label);font-weight:650;letter-spacing:.055em;line-height:1.4;
+  text-transform:uppercase;color:#233b3e
+}
+.rf-sheet .rf-metrics{padding:12px 14px;gap:12px;border-radius:12px}
+.rf-sheet .rf-metrics>div{gap:3px}
+.rf-sheet .rf-metrics span{color:#2d514b}
+.rf-sheet .rf-metrics strong{font-size:19px;font-weight:700}
+.rf-sheet .rf-metrics .has-balance strong{color:#995014}
+.rf-sheet .rf-profile .rf-age-notice{font-size:var(--rf-value);font-weight:400;line-height:1.52;margin:15px 0 0}
+.rf-sheet .rf-contact{gap:11px var(--rf-gap);margin:11px var(--rf-inset) 0}
+.rf-sheet .rf-contact>div{flex-basis:calc((100% - var(--rf-gap)) / 2);gap:2px}
+.rf-sheet .rf-facts dd,.rf-sheet .rf-note-copy,.rf-sheet .rf-profile .rf-empty,.rf-sheet .rf-note{
+  font-size:var(--rf-value);font-weight:400;line-height:1.52;letter-spacing:0;min-width:0
+}
+.rf-sheet :is(.rf-related,.dir-arrow){font-size:var(--rf-value);font-weight:500;color:#106653;min-height:0}
+.rf-sheet .rf-pencil{
+  display:inline-flex;align-items:center;justify-content:center;min-height:34px;min-width:34px;padding:0;
+  border:0;border-radius:7px;background:transparent;color:var(--green)
+}
+.rf-sheet .rf-pencil:hover:enabled{background:#fff}
+.rf-sheet :is(.rf-period-toggle,.rf-add,.rf-note-toggle,.dir-manage,.dir-add,.dir-counter,.city-tag){
+  font-size:var(--rf-value);font-weight:600
+}
+.rf-sheet .dir-counter{margin-top:6px}
+.rf-sheet .dir-manage{border:0;background:none;min-height:34px}
+.rf-sheet .rf-admin .rf-term{border-top:1px solid #e3eaeb;margin-top:12px;padding-top:11px}
+.rf-sheet .rf-promote{
   background:none;border:0;color:var(--green);padding:6px 8px;gap:4px;
-  font-size:.84rem;font-weight:670;letter-spacing:0;min-height:34px
+  font-size:var(--rf-value);font-weight:600;letter-spacing:0;min-height:34px;margin:5px 0 -4px calc(var(--rf-inset) - 8px)
 }
-.rf-profile .rf-promote{margin:2px 0 -4px 4px}
-.rf-promote svg,.rf-period-toggle svg{width:15px;height:15px}
-.rf-period-toggle svg{transform:rotate(90deg)}
+.rf-promote svg,.rf-period-toggle svg,.rf-past summary svg{width:15px;height:15px}
+.rf-period-toggle svg,.rf-past[open] summary svg{transform:rotate(90deg)}
 .rf-period-toggle[aria-expanded=true] svg{transform:rotate(-90deg)}
-.rf-period-list{margin:8px 2px 0}
-.rf-period-title{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;color:var(--ink);margin:11px 10px 2px;overflow-wrap:anywhere}
-.rf-period-title strong{font-size:.97rem;line-height:1.45;font-weight:690}
-.rf-period-title span{font-size:.85rem;color:var(--muted)}
-.rf-period-title:first-child{margin-top:0}
-button.rf-period{
-  border:0;width:100%;display:grid;align-items:center;grid-template-columns:minmax(0,1fr) minmax(0,25%) 80px 16px;
-  padding:5px 10px;gap:10px;min-height:37px;text-align:left;font-size:.895rem;font-weight:530;
-  line-height:1.45;background:transparent;overflow-wrap:anywhere;border-radius:10px
+.rf-past{margin:11px var(--rf-inset) 0;font-size:var(--rf-value)}
+.rf-past summary{
+  display:inline-flex;align-items:center;gap:6px;list-style:none;cursor:pointer;
+  font-weight:600;color:var(--green);min-height:28px
 }
-button.rf-period:hover:enabled{background:#f4f8f7}
-.rf-coverage{display:inline-grid;grid-template-columns:7.1em 1.25em auto;align-items:baseline;font-variant-numeric:tabular-nums;max-width:100%;white-space:normal}
+.rf-past summary::-webkit-details-marker{display:none}
+.rf-past summary:hover{text-decoration:underline}
+.rf-previous{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px var(--rf-gap);
+  font-size:var(--rf-value);line-height:1.52;background:var(--rf-soft);border-radius:8px;
+  padding:8px 12px;margin-top:5px;align-items:center;overflow-wrap:anywhere
+}
+.rf-previous strong{font-weight:650}
+.rf-previous button.rf-note-toggle{justify-self:end;grid-column:2;min-height:28px;padding:0}
+.rf-previous .rf-study{grid-column:1}
+.rf-period-list{margin:7px 0 0}
+.rf-period-title{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;color:var(--ink);overflow-wrap:anywhere}
+.rf-coverage{display:inline-grid;grid-template-columns:auto 1.4em auto;align-items:baseline;font-variant-numeric:tabular-nums;max-width:100%}
 .rf-range-separator{color:#74878c;text-align:center}
-.rf-period .rf-coverage{color:#41565d}
-.rf-contract-dates .rf-coverage{display:grid;font-size:.83rem;font-weight:450;color:var(--muted);margin-top:2px}
-.rf-donor-term{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:12px}
-.rf-period .rf-amount{text-align:right;font-size:.95rem;font-weight:660;line-height:1.4}
-.rf-period>svg{width:16px;height:16px;color:#6a7d81}
-.rf-profile .rf-period-list>.rf-row{padding:5px 10px}
-.rf-profile .rf-empty{margin:8px 12px 0}
-.rf-period-list>.rf-empty{margin-inline:10px}
+.rf-admin .rf-coverage{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 5px}
+.rf-admin .rf-coverage time{white-space:nowrap}
+.rf-profile .rf-empty{margin:8px var(--rf-inset) 0}
 .rf-editing .rf-profile .rf-contact{margin:12px 0 0;gap:12px 18px}
 .rf-editing .rf-profile .rf-contact>div{flex-basis:calc(50% - 9px)}
 .rf-editing .rf-profile>.rf-block>.rf-between{margin-bottom:13px}
 .rf-editing .rf-profile .rf-field:not(.rf-edit-value){margin-top:12px}
 .rf-editing .rf-profile .rf-contact>div:is([data-field=address],[data-field=company],[data-field=notes]){flex-basis:100%}
+.rf-sheet .rf-field :is(input,select,textarea){font-size:14px;font-weight:400}
+.rf-sheet .rf-hint{font-size:12px}
+.rf-sheet .rf-block>.rf-facts:not(.rf-contact)>div{grid-template-columns:minmax(90px,33%) minmax(0,1fr)}
 @media(max-width:550px){
-  .rf-profile .rf-metrics{gap:10px;padding:11px 12px}
-  .rf-profile .rf-metrics strong{font-size:clamp(.98rem,4.5vw,1.18rem)}
-  .rf-profile .rf-metrics span{font-size:.75rem}
-  .rf-profile>.rf-block,.dir-sheet .rf-body>.rf-block{padding-top:12px}
-  .rf-profile>.rf-block>.rf-between,.dir-sheet .rf-body>.rf-block>:is(h3,.rf-between){padding-inline:10px 5px;gap:4px}
-  .rf-profile>.rf-block h3{font-size:.945rem}
-  .rf-profile .rf-contact,.dir-sheet .rf-contact{margin:8px 7px 0;gap:8px 16px}
-  .rf-profile .rf-contact>div,.dir-sheet .rf-contact>div{flex-basis:calc(50% - 8px);font-size:.93rem}
-  .rf-profile .rf-contact>div[data-field=email],.rf-editing .rf-profile .rf-contact>div{flex-basis:100%}
-  .rf-profile .rf-promote{margin-left:0}
-  button.rf-add{padding-inline:5px;font-size:.81rem;min-height:38px}
-  button.rf-period-toggle{min-height:42px}
-  .rf-source{font-size:.72rem}
-  .rf-period-title{margin-inline:6px}
-  .rf-period-list{margin-inline:0}
-  button.rf-period{padding:7px 6px;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,25%) 74px 14px;font-size:.84rem;min-height:44px}
-  .rf-period .rf-amount{font-size:.86rem}
-  .rf-sheet .rf-state{font-size:.78rem}
-  .rf-period>svg{width:14px}
+  .rf-sheet{--rf-inset:7px;--rf-gap:16px}
+  .rf-sheet .rf-head h2{font-size:22px}
+  .rf-sheet .rf-metrics{gap:10px;padding:11px 12px}
+  .rf-sheet .rf-metrics strong{font-size:clamp(.98rem,4.5vw,1.18rem)}
+  .rf-sheet .rf-body>.rf-block{padding-top:12px}
+  .rf-sheet .rf-profile .rf-contact>div[data-field=email],.rf-sheet .rf-editing .rf-contact>div{flex-basis:100%}
+  .rf-sheet .rf-add{padding-inline:5px;min-height:38px}
+  .rf-sheet :is(.rf-period-toggle,.rf-promote,.rf-past summary){min-height:42px}
+  .rf-sheet .rf-field :is(input,select,textarea){font-size:16px}
 }
-@media(max-width:525px){
-  .rf-contract .rf-coverage{grid-template-columns:auto 1.25em auto}
-  .rf-sheet .rf-contract .rf-contact>div:first-child{flex-basis:100%}
-}
-@media(max-width:500px){
-  button.rf-period{grid-template-columns:minmax(0,1fr) auto 14px;gap:3px 10px;min-height:58px}
-  .rf-period .rf-coverage{grid-row:1/3}
-  .rf-period .rf-coverage,.rf-donor-term .rf-coverage{grid-template-columns:auto}
-  .rf-period .rf-range-separator,.rf-donor-term .rf-range-separator{position:absolute;clip-path:inset(50%)}
-  .rf-period .rf-amount{grid-column:2;max-width:32vw;grid-row:1}
-  .rf-period .rf-state{grid-column:2;grid-row:2;justify-self:end}
-  .rf-period>svg{grid-row:1/3;grid-column:3}
+@media(max-width:440px){
+  .rf-admin .rf-coverage{display:grid;grid-template-columns:auto}
+  .rf-admin .rf-range-separator{position:absolute;clip-path:inset(50%)}
 }
 @media(max-width:380px){
   .rf-add-kind{display:none}
+  .rf-sheet .rf-metrics>div:last-child:nth-child(3){flex-basis:100%}
 }
 @media(max-width:365px){
-  .rf-profile .rf-metrics>div:last-child{flex-basis:100%}
-  .rf-profile .rf-contact>div,.dir-sheet .rf-contact>div{flex-basis:100%}
+  .rf-sheet .rf-contact:not(.rf-term)>div{flex-basis:100%}
+}
+
+/* Sponsor and beneficiary histories use one aligned set of money columns.
+   Each agreement and its split disclosure are separate keyboard targets. */
+.rf-cycles .rf-period-list{
+  container-type:inline-size;margin:7px 0 0;
+  --cycle-indent:32px;--cycle-gap:11px;--cycle-end:39px;
+  --cycle-columns:minmax(0,1fr) 82px 82px 72px
+}
+.rf-cycles .rf-period-title{margin:11px 12px 3px}
+.rf-cycles .rf-period-title strong,.rf-cycles .rf-period-title span{font-size:12px;line-height:1.52;letter-spacing:0}
+.rf-cycles .rf-period-title strong{font-weight:680}
+.rf-cycles .rf-period-title span{font-weight:400;color:var(--muted)}
+.rf-cycles .rf-cycle-item{display:grid;grid-template-columns:minmax(0,1fr) var(--cycle-end);align-items:stretch}
+.rf-cycles .rf-cycle-grid{
+  display:grid;align-items:center;grid-template-columns:var(--cycle-columns);
+  padding:0 var(--cycle-end) 0 var(--cycle-indent);gap:0 var(--cycle-gap);
+  font-variant-numeric:tabular-nums;text-align:right;font-size:12px;font-weight:400;
+  color:var(--ink);line-height:1.52;overflow-wrap:anywhere;letter-spacing:0;white-space:normal
+}
+.rf-cycles .rf-cycle-grid>:first-child{text-align:left}
+.rf-cycles .rf-cycle-header{
+  min-height:29px;border-bottom:1px solid #e3eaeb;text-transform:uppercase;
+  font-weight:650;color:#233b3e;letter-spacing:.055em;line-height:1.4
+}
+.rf-cycles button.rf-period{
+  grid-column:1/-1;position:relative;width:100%;border:0;border-radius:7px;min-height:30px;background:none
+}
+.rf-cycles .rf-period:has(+.rf-cycle-toggle){grid-column:1;padding-right:0}
+.rf-cycles .rf-period .rf-coverage{
+  color:inherit;grid-row:auto;grid-template-columns:6em 1.42em minmax(0,1fr)
+}
+.rf-cycles .rf-period .rf-range-separator{position:static;clip-path:none}
+.rf-cycles .rf-cycle-toggle{
+  background:none;border:0;min-height:30px;color:#667c7f;padding:0;border-radius:7px
+}
+.rf-cycles .rf-cycle-toggle svg,.rf-cycles button.rf-period>svg{width:16px;height:16px;color:#667c7f}
+.rf-cycles button.rf-period>svg{
+  position:absolute;right:calc(var(--cycle-end) / 2 - 8px);grid-column:auto;grid-row:auto
+}
+.rf-cycles .rf-cycle-toggle[aria-expanded=true] svg{transform:rotate(90deg)}
+.rf-cycles button:is(.rf-period,.rf-cycle-toggle):hover:enabled{background:#f4f8f7}
+.rf-cycles button:is(.rf-period,.rf-cycle-toggle):focus-visible{outline:2px solid #ae7a25;outline-offset:-2px}
+.rf-cycles .rf-cycle-shares{
+  grid-column:1/-1;margin:2px 0 2px var(--cycle-indent);background:#f6f8f9;padding-block:4px;border-radius:8px
+}
+.rf-cycles .rf-cycle-share{min-height:27px;padding-left:18px;position:relative}
+.rf-cycles .rf-cycle-settled{color:#52666a}
+.rf-cycles .rf-cycle-share .rf-cycle-due,.rf-cycles .rf-period:not(:has(+[aria-expanded=true])) .rf-cycle-due{font-weight:600}
+.rf-cycles .rf-cycle-empty{grid-column:2/-1;font-weight:550}
+.rf-cycles .rf-cycle-grid:is(.flag-amber,.flag-red):not(:has(+[aria-expanded=true])):before{
+  content:"";position:absolute;left:calc(var(--cycle-indent) - 11px);top:50%;transform:translateY(-50%);
+  width:3px;border-radius:2px;background:#de991b;height:17px
+}
+.rf-cycles .rf-cycle-share:is(.flag-amber,.flag-red):not(:has(+[aria-expanded=true])):before{left:7px}
+.rf-cycles .rf-cycle-grid.flag-red:not(:has(+[aria-expanded=true])):before{background:#d2534d}
+.rf-cycles .rf-period-toggle{margin:8px auto 0}
+@media(pointer:coarse){
+  .rf-cycles .rf-cycle-item button{min-height:44px}
+}
+@container (max-width:510px){
+  .rf-cycles .rf-period-title{margin-inline:5px}
+  .rf-cycles .rf-cycle-header,.rf-cycles .rf-cycle-item{
+    --cycle-indent:16px;--cycle-gap:6px;--cycle-end:32px;
+    --cycle-columns:minmax(0,1fr) repeat(3,min(20cqi,82px))
+  }
+  .rf-cycles .rf-period .rf-coverage{grid-template-columns:minmax(0,1fr)}
+  .rf-cycles .rf-period .rf-range-separator{position:absolute;clip-path:inset(50%)}
+  .rf-cycles button.rf-period,.rf-cycles .rf-cycle-share{min-height:44px;padding-block:4px}
+}
+@container (max-width:365px){
+  .rf-cycles .rf-cycle-header{display:none}
+  .rf-cycles .rf-cycle-item{--cycle-columns:repeat(3,minmax(0,1fr));--cycle-indent:14px}
+  .rf-cycles .rf-cycle-grid>:first-child,.rf-cycles .rf-cycle-empty{grid-column:1/-1}
+  .rf-cycles .rf-period .rf-coverage{display:flex;flex-wrap:wrap;gap:0 5px}
+  .rf-cycles .rf-period .rf-range-separator{position:static;clip-path:none}
+  .rf-cycles .rf-cycle-grid [data-label]::before{
+    display:block;content:attr(data-label);font-size:11px;font-weight:650;letter-spacing:.04em;
+    text-transform:uppercase;margin-top:3px;color:#354c50
+  }
+  .rf-cycles .rf-cycle-grid{padding-block:6px}
+  .rf-cycles .rf-cycle-grid [data-label]:nth-child(2){text-align:left}
+  .rf-cycles .rf-cycle-grid [data-label]:nth-child(3){text-align:center}
+}
+
+/* One receipt can fund more than one pledge. Keep its contribution and the
+   donation it opens distinct, and leave the amount visible on narrow screens. */
+.rf-profile .rf-receipt{
+  display:grid;grid-template-columns:8em minmax(0,1fr) minmax(6em,auto) 16px;
+  width:100%;gap:3px 12px;align-items:center;min-height:32px;padding:5px 12px;
+  text-align:left;color:var(--ink);font-size:12px;font-weight:400;line-height:1.5;
+  overflow-wrap:anywhere;letter-spacing:0
+}
+.rf-profile button.rf-receipt{border:0;border-radius:7px;background:none}
+.rf-profile button.rf-receipt:hover:enabled{background:var(--rf-soft)}
+.rf-profile .rf-receipt-header{
+  min-height:29px;text-transform:uppercase;letter-spacing:.055em;font-weight:650;
+  color:#233b3e;border-bottom:1px solid #e3eaeb
+}
+.rf-profile .rf-receipt>:nth-child(3){text-align:right;max-width:14em}
+.rf-profile .rf-receipt .rf-receipt-info{
+  color:var(--muted);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+}
+.rf-profile .rf-receipt>svg,.rf-linked-note svg{height:16px;width:16px;color:var(--muted)}
+.rf-profile .rf-receipt .row-status{grid-column:1/4;font-weight:400}
+.rf-profile .rf-financial .rf-coverage{
+  display:flex;align-items:baseline;flex-wrap:wrap;gap:0 6px;line-height:1.5
+}
+.rf-profile .rf-financial .rf-coverage time{white-space:nowrap}
+.rf-profile .rf-financial .rf-contact.rf-contribution{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;
+  border-top:1px solid #e3eaeb;padding-top:10px;margin-top:12px
+}
+.rf-profile .rf-contribution .rf-state{font:inherit}
+.rf-profile .rf-contribution .rf-paid{padding-left:0}
+.rf-profile .rf-financial .rf-linked-note{
+  margin:4px 12px 0;font-size:12px;color:var(--ink);overflow-wrap:anywhere
+}
+.rf-profile .rf-linked-note summary{
+  display:inline-flex;align-items:center;min-height:30px;gap:4px;
+  list-style:none;color:var(--green);cursor:pointer;font-weight:600
+}
+.rf-profile .rf-linked-note summary:hover{text-decoration:underline}
+.rf-profile .rf-linked-note summary::-webkit-details-marker{display:none}
+.rf-profile .rf-linked-note svg{color:currentColor}
+.rf-profile .rf-linked-note[open] svg{transform:rotate(90deg)}
+.rf-profile .rf-linked-note .rf-note-copy{
+  padding:9px 12px;border-radius:8px;background:var(--rf-soft);font-size:12px;font-weight:400
+}
+.rf-profile .rf-financial .rf-history{margin-inline:12px}
+.rf-profile .rf-financial .rf-history h3{
+  font-size:12px;letter-spacing:.055em;color:var(--ink);font-weight:650;text-transform:uppercase
+}
+.rf-profile .rf-financial .rf-history .rf-receipt{padding-inline:0}
+.rf-profile .rf-allocations .rf-row{padding:8px 12px;font-size:12px;min-height:40px}
+.rf-profile .rf-allocations .rf-row-label strong{font-weight:650}
+.rf-profile .rf-allocations .rf-row-label small,.rf-profile .rf-allocations .rf-row-value{font-size:12px;font-weight:400}
+.rf-profile .rf-allocations .rf-row-value{flex:none}
+.rf-profile .rf-allocations div.rf-row::after{content:"";flex:0 0 16px}
+@media(max-width:550px){
+  .rf-profile .rf-financial .rf-linked-note,.rf-profile .rf-financial .rf-history{margin-inline:7px}
+  .rf-profile .rf-receipt{padding-inline:7px;column-gap:6px;grid-template-columns:7em minmax(0,1fr) minmax(5em,auto) 16px}
+  .rf-profile button.rf-receipt{min-height:42px}
+  .rf-profile .rf-receipt>:nth-child(3){max-width:28vw}
+  .rf-profile .rf-allocations .rf-row{padding-inline:7px}
+}
+@media(max-width:430px){
+  .rf-profile .rf-financial .rf-contact.rf-contribution{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
+}
+@media(max-width:360px){
+  .rf-profile .rf-receipt-header{display:none}
+  .rf-profile button.rf-receipt{grid-template-columns:minmax(0,1fr) auto 16px;row-gap:0}
+  .rf-profile .rf-receipt .rf-receipt-info{grid-column:1;grid-row:2}
+  .rf-profile .rf-receipt>:nth-child(3){grid-column:2;grid-row:1/3;max-width:38vw}
+  .rf-profile .rf-receipt>svg{grid-column:3;grid-row:1/3}
 }

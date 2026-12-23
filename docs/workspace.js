@@ -1,7 +1,7 @@
 import {openAssignments,symbol} from './assignments.js?v=stripes9'
-import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=stripes9'
+import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=drawer10'
 import {records,reviewLegacy,directoryRecords,assignCities} from './connection.js?v=cycles5'
-import {openRecord,contractLabels,contractFlags,contractBand} from './record-forms.js?v=stripes9'
+import {openRecord,contractLabels,contractFlags,contractBand} from './record-forms.js?v=drawer10'
 import {tables,labels,ageLimits,sum,localDay,anniversary,summarize,dateShortcuts,hasNotes,changeProgram,filterCounts,filterRows,sortRows,share,csv} from './ledger.js?v=stripes9'
 import {renewalReview,rolloverReview} from './renewals.js?v=stripes9'
 
@@ -636,7 +636,7 @@ export function mountWorkspace(root,org,back){
     const modal=el('dialog')
     modal.setAttribute('aria-label','Original pledge')
     const info=el('dl','summary-list')
-    const fields=[['Beneficiary',row.name],['Program',labels[row.program]],['Program ID',row.legacy],['Donor',row.primary],
+    const fields=[['Beneficiary',row.name],['Program',labels[row.program]],['Legacy ID',row.legacy],['Donor',row.primary],
       ['Donor ID',row.donor_code],['Role',row.role],['Amount',money(row.total)],['Start',date(row.start)],['End',date(row.end)],
       ['Committed',date(row.made)],['Paid date',date(row.last_payment)],['Transaction ID',row.transaction],['Source index',String(row.source_index)]]
     for(const [key,value] of fields)info.append(el('dt','',key),el('dd','',value||'—'))
