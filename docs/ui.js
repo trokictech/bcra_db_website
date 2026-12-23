@@ -1,6 +1,6 @@
 import {openLegacy} from './history.js?v=cycles5'
 import {login, logout, call, resume, site, finishInvite, sendInvite} from './connection.js?v=cycles5'
-import {mountWorkspace} from './workspace.js?v=cycles5'
+import {mountWorkspace} from './workspace.js?v=eligibility6'
 
 const $ = id => document.getElementById(id)
 const roles = {admin:'Admin', treasurer:'Treasurer', staff:'Staff', owner:'Site owner', none:'No access', revoke:'No access'}

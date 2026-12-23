@@ -1,4 +1,4 @@
-import {fold} from './ledger.js?v=cycles5'
+import {fold} from './ledger.js?v=eligibility6'
 
 const strokes={
   sponsorship:'M9 15l6-6M7 11l-2 2a4.2 4.2 0 0 0 6 6l2-2m4-4 2-2a4.2 4.2 0 0 0-6-6l-2 2',

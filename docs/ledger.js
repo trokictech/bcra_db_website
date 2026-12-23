@@ -18,9 +18,17 @@ export function localDay(now=new Date()) {
   return [now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-')
 }
 const iso=(year,month,day)=>[year,String(month).padStart(2,'0'),String(day).padStart(2,'0')].join('-')
+/* Match the rollover rule for leap-day birthdays and the inclusive
+   twelve-month horizon. Use calendar dates without local time offsets. */
+export function anniversary(date,years){
+  const y=Number(date.slice(0,4))+years
+  const leap=y%4===0&&(y%100!==0||y%400===0)
+  return String(y).padStart(4,'0')+(!leap&&date.endsWith('-02-29')?'-02-28':date.slice(4))
+}
 export function ageAt(dob,day){
   if(!dob || !day || dob>day)return null
-  return +day.slice(0,4)-Number(dob.slice(0,4))-Number(day.slice(5)<dob.slice(5))
+  const years=Number(day.slice(0,4))-Number(dob.slice(0,4))
+  return years-Number(day<anniversary(dob,years))
 }
 export function within(start,end,from,to){
   return (!from || !end || from<=end) && (!to || !start || to>=start)
@@ -33,11 +41,12 @@ export function settlement(amount,paid){
 }
 export function cyclesFor(cycles,year){
   const list=[]
-  for(const y of [year-1,year,year+1])for(const cell of cycles){
+  for(const y of [year-1,year,year+1])for(const cell of cycles||[]){
     const s=iso(y,cell.start_month,cell.start_day)
     const e=iso(y,cell.end_month,cell.end_day)
     const end=e<s?iso(y+1,cell.end_month,cell.end_day):e
-    list.push({start:s,end})
+    if([s,end].every(d=>Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d))
+      list.push({start:s,end})
   }
   return list.sort((a,b)=>a.start.localeCompare(b.start))
 }
@@ -100,6 +109,12 @@ export function summarize(data,today){
       count:rows.length,total:sum(rows,'total'),paid:sum(donated,'amount_minor'),due:sum(rows,'due'),
       last_payment:donated.map(g=>g.received_on).sort().at(-1),search:unique(rows.map(p=>p.name))}
   })
+  const periods=dateShortcuts(data.org_cycles,today)
+  const current=periods.find(([key])=>key==='current')?.[2]
+  const next=periods.find(([key])=>key==='next')?.[2]
+  const horizon=anniversary(today,1)
+  const cycleOf=date=>current&&current.start<=date&&date<=current.end?'current':
+    next&&next.start<=date&&date<=next.end?'next':''
   const beneficiary=data.beneficiaries.map(b=>{
     const history=forMember(b.id).sort((a,b)=>b.start_on.localeCompare(a.start_on))
     const e=history.find(e=>phase(e.start_on,e.end_on,today)==='Active')||history[0]
@@ -107,9 +122,19 @@ export function summarize(data,today){
     const now=rows.filter(s=>s.period==='Active'),latest=now[0]||rows[0]
     const age=ageAt(b.dob,today)
     const contractFields=entry=>{
-      const warning=age!=null && ((entry?.program==='orphan' && age>=17)||(entry?.program==='student' && age>=23))
-      return {legacy:entry?.legacy_id||b.legacy_id,program:entry?.program||b.legacy_program,
-        school:entry?.school,gpa:entry?.gpa,start:entry?.start_on,end:entry?.end_on,
+      const program=entry?.program||b.legacy_program
+      const limit=program==='orphan'?18:program==='student'?24:null
+      const ageBand=!b.dob&&(limit||b.kind==='person')?'missing':!limit||age==null?'':
+        age>=limit?'reached':age===limit-1?'approaching':''
+      const limitDate=limit&&age!=null?anniversary(b.dob,limit):null
+      const limitCycle=limitDate?cycleOf(limitDate):''
+      const warning=ageBand==='approaching'||ageBand==='reached'
+      const end=entry?.end_on
+      const withinYear=!!end&&today<=end&&end<=horizon
+      const expiry=!entry?'missing':!end?'open':end<today?'expired':cycleOf(end)||(withinYear?'year':'later')
+      const contractSponsored=!!entry?.id&&now.some(s=>s.enrollment_id===entry.id)
+      return {legacy:entry?.legacy_id||b.legacy_id,program,ageBand,limit,limitDate,limitCycle,expiry,withinYear,contractSponsored,
+        school:entry?.school,gpa:entry?.gpa,start:entry?.start_on,end,
         contract:entry?phase(entry.start_on,entry.end_on,today):'Missing',warning:warning?'Review age':''}
     }
     const row={id:b.id,notes:b.notes,city_id:b.city_id,manager_id:b.manager_id,local_organization_id:b.local_organization_id,name:b.display_name,dob:b.dob,age,adults:b.adults,children:b.children,
@@ -153,19 +178,24 @@ export function share(row,from,to){
   return Number((BigInt(row.total)*BigInt(span(start,end))+days/2n)/days)
 }
 export function filterRows(rows,state){
-  const {q,from,to,program,status,period,role,contract,warning,manager,donor_id}=state
+  const {q,from,to,program,status,period,role,contract,eligibility,warning,manager,donor_id}=state
   const words=fold(q).split(/\s+/).filter(Boolean)
   const matches=r=>{
     if((program&&program!==r.program)||(status&&status!==r.status)||(period&&period!==r.period)||
-       (role&&role!==r.role)||(contract&&contract!==r.contract)||(warning&&!r.warning)||
+       (role&&role!==r.role)||(warning&&!r.warning)||
        (manager&&manager!==r.manager)||(donor_id&&r.donor_id!==donor_id))return false
+    if(contract&&contract!==r.contract&&(contract==='year'?!r.withinYear:contract!==r.expiry))return false
+    if(eligibility&&eligibility!==r.ageBand&&(!r.limitCycle||eligibility!==r.limitCycle+r.limit))return false
+    /* A current sponsor of another program cannot satisfy a combined
+       eligibility or contract filter for this enrollment. */
+    if(status==='Sponsored'&&(program||contract||eligibility)&&r.contract&&!r.contractSponsored)return false
     if((state.city_id&&r.city_id!==state.city_id)||(state.manager_id&&r.manager_id!==state.manager_id)||
        (state.local_organization_id&&r.local_organization_id!==state.local_organization_id))return false
     if(state.note&&(state.note==='yes')!==hasNotes(r))return false
     if((from||to)&&r.contract==='Missing')return false
     if(!within(r.start,r.end,from,to))return false
     if(!words.length)return true
-    const {notes,primaryNote,secondaryNote,otherContracts,...fields}=r
+    const {notes,primaryNote,secondaryNote,otherContracts,ageBand,limit,limitDate,limitCycle,expiry,withinYear,contractSponsored,...fields}=r
     const haystack=fold(Object.values(fields).join(' '))
     return words.every(word=>haystack.includes(word))
   }

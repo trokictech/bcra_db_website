@@ -1,9 +1,9 @@
-import {openAssignments,symbol} from './assignments.js?v=cycles5'
-import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=cycles5'
+import {openAssignments,symbol} from './assignments.js?v=eligibility6'
+import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=eligibility6'
 import {records,reviewLegacy,directoryRecords,assignCities} from './connection.js?v=cycles5'
 import {openRecord} from './record-forms.js?v=cycles5'
-import {tables,labels,sum,localDay,summarize,dateShortcuts,hasNotes,filterRows,sortRows,share,csv} from './ledger.js?v=cycles5'
-import {renewalReview,rolloverReview} from './renewals.js?v=cycles5'
+import {tables,labels,sum,localDay,anniversary,summarize,dateShortcuts,hasNotes,filterRows,sortRows,share,csv} from './ledger.js?v=eligibility6'
+import {renewalReview,rolloverReview} from './renewals.js?v=eligibility6'
 
 const views={
   sponsorship:['Sponsorships','New sponsorship','name program primary secondary start end period total paid due status','end',-1],
@@ -18,13 +18,45 @@ const headings={linked:'Beneficiaries',places:'Assigned cities',city_names:'City
   primary:'Sponsor',secondary:'Co-sponsor',program:'Program',start:'Start',end:'End',total:'Pledged',paid:'Paid',due:'Balance',
   count:'Pledges',age:'Age',status:'Status',period:'Coverage',campaign:'Campaign',reference:'Reference',recipient:'Beneficiary',
   role:'Role',share:'In range',donor_code:'Donor ID',made:'Pledged on',last_payment:'Last payment',transaction:'Transaction ID',
-  qbid:'QuickBooks ID',contract:'Contract',school:'School',gpa:'GPA',adults:'Adults',children:'Children',warning:'Age flag',
+  qbid:'QuickBooks ID',contract:'Contract',school:'School',gpa:'GPA',adults:'Adults',children:'Children',warning:'Age flag',expiry:'Contract expiry',
   manager:'Manager',organization:'Local organization',unassigned:'Unallocated',dob:'Date of birth'}
-const extra={city:'legacy email phone address',manager:'legacy city_names address',partner:'legacy city_names address',review:'legacy donor_code program made transaction source_index status',donor:'company qbid address total last_payment period',beneficiary:'start contract dob children adults manager organization school gpa secondary phone email address warning',sponsorship:'legacy city manager',donation:'qbid legacy unassigned',report:'donor_code qbid legacy made last_payment transaction city manager'}
+const extra={city:'legacy email phone address',manager:'legacy city_names address',partner:'legacy city_names address',review:'legacy donor_code program made transaction source_index status',donor:'company qbid address total last_payment period',beneficiary:'start contract dob children adults manager organization school gpa secondary phone email address warning expiry',sponsorship:'legacy city manager',donation:'qbid legacy unassigned',report:'donor_code qbid legacy made last_payment transaction city manager'}
 const amounts=new Set(['paid','total','due','share','unassigned'])
 const dates=new Set(['start','end','dob','made','last_payment'])
 const prettyDate=new Intl.DateTimeFormat('en-CA',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'})
 const date=value=>value?prettyDate.format(new Date(value+'T00:00:00Z')):'—'
+const expiryText={expired:'Expired',current:'Ends this cycle',next:'Ends next cycle',year:'Ends within 12 months',
+  later:'Ends after 12 months',open:'Open-ended contract',missing:'Missing contract'}
+const ageChoices=[
+  ['approaching','Approaching limit'],['reached','Reached limit'],
+  ['current18','Turning 18 this cycle'],['next18','Turning 18 next cycle'],
+  ['current24','Turning 24 this cycle'],['next24','Turning 24 next cycle'],['missing','Missing date of birth']
+]
+const contractChoices=[
+  ['Active','Active'],['Upcoming','Upcoming'],['current','Expiring this cycle'],['next','Expiring next cycle'],
+  ['year','Expiring within 12 months'],['Ended','Expired'],['open','Open-ended'],['Missing','Missing contract']
+]
+function ageFlag(r){
+  if(r.ageBand==='missing')return 'Missing date of birth'
+  if(r.ageBand==='approaching')return 'Approaching '+r.limit
+  if(r.ageBand==='reached')return 'Reached '+r.limit
+  return ''
+}
+function ageDetail(r,today){
+  if(r.ageBand==='missing')return ['Missing date of birth','The program age limit cannot be checked.']
+  if(!r.limitDate)return ['Check date of birth','The program age limit cannot be checked.']
+  const cycle=r.limitCycle==='current'?'During the current sponsorship cycle':
+    r.limitCycle==='next'?'During the next sponsorship cycle':''
+  const birthday=(r.limitDate<today?'Turned ':'Turns ')+r.limit+' on '+date(r.limitDate)
+  return [birthday,cycle||labels[r.program]+' program · age limit '+r.limit]
+}
+function expiryDetail(r){
+  if(r.expiry==='missing')return [expiryText.missing,'No contract is on file.']
+  if(r.expiry==='open')return [expiryText.open,'No end date is set.']
+  if(r.expiry==='expired')return ['Expired on '+date(r.end),r.contractSponsored?
+    'A sponsorship is still active on this contract.':'No active sponsorship on this contract.']
+  return [expiryText[r.expiry],'The contract ends on '+date(r.end)+'.']
+}
 const count=n=>n.toLocaleString('en-CA')
 const csvName={city:'Cities',manager:'Managers',partner:'Local-organizations',review:'Unmatched-pledges',donor:'Donors',beneficiary:'Beneficiaries',donation:'Donations',sponsorship:'Sponsorships',report:'Pledges'}
 function el(tag,css,...children){
@@ -85,6 +117,53 @@ function noteButton(name,note){
   button.title='Read note for '+name
   return button
 }
+/* The shared hint is outside the scrolling table. Keyboard, pointer and
+   touch users can inspect the same dates without opening a profile. */
+function registerHint(layout){
+  const tip=el('div','register-hint')
+  tip.setAttribute('role','tooltip')
+  tip.setAttribute('popover','auto')
+  let owner=null
+  function hide(){
+    if(!owner)return
+    window.removeEventListener('scroll',hide)
+    window.removeEventListener('resize',hide)
+    if(tip.matches(':popover-open'))tip.hidePopover()
+    owner=null
+  }
+  tip.ontoggle=()=>{if(!tip.matches(':popover-open'))hide()}
+  function value(text,css,detail){
+    const [headline,explanation]=detail
+    const item=btn(text,'register-value '+css,()=>show())
+    item.setAttribute('aria-label',text+'. '+headline+'. '+explanation)
+    if(!tip.showPopover){
+      item.title=detail.join('\n')
+      item.onclick=()=>{item.focus()}
+      return item
+    }
+    function show(){
+      if(owner===item&&tip.matches(':popover-open'))return
+      hide()
+      if(!tip.isConnected)layout.append(tip)
+      tip.replaceChildren(el('strong','',headline),el('span','',explanation))
+      tip.showPopover()
+      owner=item
+      window.addEventListener('scroll',hide)
+      window.addEventListener('resize',hide)
+      const box=item.getBoundingClientRect()
+      const x=box.left+(box.width-tip.offsetWidth)/2
+      const above=box.top-tip.offsetHeight-8
+      tip.style.left=Math.max(8,Math.min(x,document.documentElement.clientWidth-tip.offsetWidth-8))+'px'
+      tip.style.top=(above>=8?above:box.bottom+8)+'px'
+    }
+    item.onpointerenter=e=>{if(e.pointerType==='mouse')show()}
+    item.onpointerleave=e=>{if(e.pointerType==='mouse'&&owner===item&&!item.matches(':focus-visible'))hide()}
+    item.onfocus=()=>{if(item.matches(':focus-visible'))show()}
+    item.onblur=()=>{if(owner===item)hide()}
+    return item
+  }
+  return {value,hide}
+}
 function initial(type){
   const [, , ,key,dir]=views[type]
   return {sort:[[key,dir],...(key==='name'?[]:[['name',1]])],q:'',page:0,limit:25}
@@ -104,7 +183,7 @@ export function mountWorkspace(root,org,back){
   const profile=org.role!=='treasurer',payments=org.role!=='staff'
   const format=new Intl.NumberFormat('en-CA',{style:'currency',currency:org.currency})
   const money=minor=>format.format(minor/100)
-  const today=localDay()
+  let today=localDay()
   const state=Object.fromEntries(Object.keys(views).map(k=>[k,initial(k)]))
   const nav=el('nav','record-nav'), toolbar=el('section','record-tools'), results=el('section','record-table')
   const metrics=el('div','record-metrics'),flash=el('div')
@@ -126,6 +205,7 @@ export function mountWorkspace(root,org,back){
   smallNav.onchange=()=>go(smallNav.value)
   const compact=el('div','compact-nav',smallNav)
   const layout=el('div','ws-content',compact,head,flash,metrics,tablePanel)
+  const hint=registerHint(layout)
   const chosen=new Set()
   live.setAttribute('aria-live','polite')
   flash.setAttribute('role','status')
@@ -146,6 +226,7 @@ export function mountWorkspace(root,org,back){
     render()
   }
   async function load(note='',afterSave=false,changed=''){
+    hint.hide()
     const current=++generation
     if(!afterSave||changed==='assignments')chosen.clear()
     const stale=()=>stopped||current!==generation
@@ -185,6 +266,7 @@ export function mountWorkspace(root,org,back){
       if(stale())return
       data=fresh
       for(const id of chosen)if(!data.cities.some(c=>c.id===id&&!c.archived))chosen.delete(id)
+      today=localDay()
       index={...summarize(data,today),...directoryIndex(data)}
       tell(note)
       render()
@@ -317,10 +399,9 @@ export function mountWorkspace(root,org,back){
     }
     if(type==='report'||type==='review')filter('role','Both roles',[['Primary','Primary'],['Co-sponsor','Co-sponsor']])
     if(type==='beneficiary'){
-      filter('contract','All contracts',['Active','Ended','Upcoming','Missing'].map(x=>[x,x]))
-      const age=btn('Age review','chip',()=>{s.warning=!s.warning;s.page=0;renderTools();draw()})
-      age.setAttribute('aria-pressed',String(!!s.warning))
-      controls.append(age)
+      controls.className+=' beneficiary-filters'
+      filter('contract','All contracts',contractChoices)
+      filter('eligibility','All ages',ageChoices)
     }
     if(canAdd(type))actions.append(iconButton(views[type][1],'plus','primary',()=>open(type,null,s.program?{program:s.program}:{})))
     if(!canAdd(type)&&type==='report'&&payments)actions.append(iconButton('Record donation','plus','primary',()=>open('donation')))
@@ -397,7 +478,8 @@ export function mountWorkspace(root,org,back){
     if(!rows.length){tell('There are no matching rows to export.',true);return}
     const keys=(views[type][2]+' '+extra[type]).split(' ')
     const headers=keys.map(key=>heading(type,key)+(amounts.has(key)?' ('+org.currency+')':''))
-    const sheet=rows.map(r=>keys.map(key=>amounts.has(key)?(r[key]/100).toFixed(2):key==='program'?labels[r.program]:r[key]))
+    const sheet=rows.map(r=>keys.map(key=>amounts.has(key)?(r[key]/100).toFixed(2):key==='program'?labels[r.program]:
+      key==='warning'?ageFlag(r):key==='expiry'?expiryText[r.expiry]:r[key]))
     download('BCRA-'+csvName[type]+'-'+today+'.csv',csv([headers,...sheet]))
     tell(count(rows.length)+' matching rows exported. Keep this file private.')
   }
@@ -417,6 +499,7 @@ export function mountWorkspace(root,org,back){
     modal.showModal()
   }
   function draw(){
+    hint.hide()
     const s=state[type]
     primary.hidden=false
     selectedBar.hidden=true
@@ -445,8 +528,20 @@ export function mountWorkspace(root,org,back){
       results.append(el('p','record-footnote',count(index.review.length)+' historical pledges need review and are excluded from these totals.'))
     if(type==='donation'&&rows.some(r=>r.status==='Legacy settlement'))results.append(el('p','record-footnote','Legacy settlements use the original paid date and full pledge amount. Reconcile these entries before combining them with accounting exports.'))
     if(type==='report')results.append(el('p','record-footnote','Each sponsor has one row per pledge. In range prorates the pledge by actual days of coverage. Paid and balance use the entire pledge.'))
-    if(type==='beneficiary'&&s.warning)results.append(el('p','record-footnote','Review starts at age 17 for orphans and 23 for students. These flags do not automatically change the contract.'))
-    const canEdit=profile&&(directoryKinds[type]||type==='donor'||type==='beneficiary')
+    if(type==='beneficiary'){
+      const periods=dateShortcuts(data.org_cycles,today)
+      const selected=new Set([s.contract,s.eligibility?.replace(/(18|24)$/,'')])
+      const ranges=periods.filter(([key])=>(key==='current'||key==='next')&&selected.has(key))
+      const context=ranges.map(([,label,range])=>label+' · '+date(range.start)+' – '+date(range.end))
+      if(s.contract==='year')context.push('Next 12 months · '+date(today)+' – '+date(anniversary(today,1)))
+      if(s.eligibility==='approaching'||s.eligibility==='reached')
+        context.push(s.eligibility==='approaching'?'Orphans aged 17 and students aged 23':'Orphans aged 18 or older and students aged 24 or older')
+      if(context.length)results.append(el('p','record-footnote',context.join('   /   ')))
+    }
+    const singleRecord=!!directoryKinds[type]||type==='donor'||type==='beneficiary'
+    const canEdit=profile&&singleRecord
+    const showActions=canEdit||(singleRecord&&index[type].some(hasNotes))
+    const actionClass=canEdit?'cell-action':'cell-action notes-only'
     const canSelect=type==='city'&&profile
     const eligible=canSelect?rows.filter(r=>!r.archived):[]
     const boxes=[]
@@ -488,6 +583,7 @@ export function mountWorkspace(root,org,back){
       return
     }
     const wrap=el('div','grid-scroll'),grid=el('table','records-grid'),tr=el('tr')
+    wrap.onscroll=hint.hide
     grid.setAttribute('aria-label',views[type][0])
     wrap.tabIndex=0
     if(canSelect)tr.append(el('th','city-select',group))
@@ -508,7 +604,7 @@ export function mountWorkspace(root,org,back){
       if(place===0)th.setAttribute('aria-sort',dir===1?'ascending':'descending')
       tr.append(th)
     }
-    if(canEdit)tr.append(el('th','cell-action',el('span','ws-sr','Edit')))
+    if(showActions)tr.append(el('th',actionClass,el('span','ws-sr',canEdit?'Notes and edit':'Notes')))
     grid.append(el('thead','',tr))
     const body=el('tbody')
     for(const r of rows.slice(first,first+s.limit)){
@@ -531,13 +627,19 @@ export function mountWorkspace(root,org,back){
         const value=r[key], cell=el('td')
         if(key===cols[0]||key==='primary'||key==='secondary'||key==='name'){
           const label=key===cols[0]?btn(value||'View record','record-link',details):el('span','',value||'—')
-          const note=value&&noteButton(value,key==='name'?r.notes:key==='primary'?r.primaryNote:r.secondaryNote)
+          const note=!singleRecord&&value&&noteButton(value,key==='name'?r.notes:key==='primary'?r.primaryNote:r.secondaryNote)
           if(note)cell.append(el('div','with-note',label,note))
           else cell.append(label)
           if(key==='name'&&type==='donor'&&r.company&&r.company!==r.name)cell.append(el('small','',r.company))
-        }else if(key==='age'&&r.warning){
-          cell.append(el('span','review-age',String(value),el('span','','Review')))
-          cell.title=r.program==='orphan'?'Review orphan eligibility from age 17':'Review student eligibility from age 23'
+        }else if(key==='age'&&r.limit){
+          const historical=r.expiry==='expired'&&!r.contractSponsored
+          const band=historical?'history':r.ageBand||'normal'
+          cell.className='age-value'
+          cell.append(hint.value(String(value??'—'),'age-'+band,ageDetail(r,today)))
+        }else if(type==='beneficiary'&&key==='end'){
+          const band=r.expiry==='expired'&&!r.contractSponsored?'history':r.expiry
+          cell.className='nowrap expiry-value'
+          cell.append(hint.value(band==='missing'?'Missing':date(value),'expiry-'+band,expiryDetail(r)))
         }else if(key==='linked'){
           if(r.linked){
             const link=btn(count(r.linked),'dir-linked',()=>showLinked(type,r.id))
@@ -561,7 +663,8 @@ export function mountWorkspace(root,org,back){
           if(value)cell.append(btn(value,'dir-arrow',()=>open(target,r[directoryKinds[target].ref])))
           else cell.textContent='Unassigned'
         }else if(key==='status'){
-          const color=['Active','Paid','Sponsored','Pledge payment'].includes(value)?'mint':['Partial','Upcoming'].includes(value)?'amber':['Unpaid','No current sponsor'].includes(value)?'rust':''
+          const history=type==='beneficiary'&&r.expiry==='expired'&&value==='No current sponsor'
+          const color=history?'':['Active','Paid','Sponsored','Pledge payment'].includes(value)?'mint':['Partial','Upcoming'].includes(value)?'amber':['Unpaid','No current sponsor'].includes(value)?'rust':''
           cell.append(el('span','pill '+color,value))
         }else if(amounts.has(key)){
           cell.className='numeric'+(key==='due'&&value?' warn':'')
@@ -572,9 +675,11 @@ export function mountWorkspace(root,org,back){
         else cell.textContent=value??'—'
         tr.append(cell)
       }
-      if(canEdit){
-        const right=el('td','cell-action')
-        if(!r.archived){
+      if(showActions){
+        const right=el('td',actionClass)
+        const note=noteButton(r.name,r.notes)
+        if(note)right.append(note)
+        if(canEdit&&!r.archived){
           const action=editPencil((directoryKinds[type]?'Edit ':'Edit contact information for ')+r.name,()=>open(type,r.id,directoryKinds[type]?{edit:true}:{inlineEdit:true}))
           right.append(action)
         }
@@ -593,7 +698,7 @@ export function mountWorkspace(root,org,back){
       size,prev,el('span','','Page '+count(s.page+1)+' of '+count(pages)),next))
   }
   load()
-  const stop=()=>{stopped=true;generation++;data=index=null;root.replaceChildren()}
+  const stop=()=>{hint.hide();stopped=true;generation++;data=index=null;root.replaceChildren()}
   stop.showDirectory=()=>go('city',{})
   return stop
 }
