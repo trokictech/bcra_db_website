@@ -1,5 +1,5 @@
 import {openAssignments,cityTags,symbol} from './assignments.js?v=studio3'
-import {editSlots} from './record-forms.js?v=studio3'
+import {editSlots} from './record-forms.js?v=profiles4'
 
 /* Shared directory data is scoped to the open organization. A manager is
    a field contact. Editing a contact never changes sign-in permissions. */

@@ -1,7 +1,7 @@
 import {openAssignments,avatar,symbol} from './assignments.js?v=studio3'
-import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=studio3'
+import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=profiles4'
 import {records,reviewLegacy,directoryRecords,assignCities} from './connection.js?v=studio3'
-import {openRecord} from './record-forms.js?v=studio3'
+import {openRecord} from './record-forms.js?v=profiles4'
 import {tables,labels,sum,localDay,summarize,cyclesFor,filterRows,sortRows,share,csv} from './ledger.js?v=studio3'
 import {renewalReview} from './renewals.js?v=studio3'
 
@@ -552,7 +552,7 @@ export function mountWorkspace(root,org,back){
       if(canEdit){
         const right=el('td','cell-action')
         if(!r.archived){
-          const action=editPencil('Edit '+r.name,()=>open(type,r.id,directoryKinds[type]?{edit:true}:{inlineEdit:true}))
+          const action=editPencil((directoryKinds[type]?'Edit ':'Edit contact information for ')+r.name,()=>open(type,r.id,directoryKinds[type]?{edit:true}:{inlineEdit:true}))
           right.append(action)
         }
         tr.append(right)
