@@ -42,16 +42,15 @@ svg{display:block;width:19px;height:19px;flex-shrink:0}
 .login{width:min(100%,425px)}
 .login h2{font-size:clamp(2.35rem,3.6vw,3.35rem);margin-bottom:10px}
 #intro{font-size:1rem}
-.choices{display:flex;gap:4px;border-radius:12px;background:#eaece5;padding:4px;margin:32px 0}
-.choices button{flex:1;padding:11px 6px;border:none;border-radius:9px;background:none;color:#55675f}
-.choices button[aria-pressed=true]{background:var(--paper);color:var(--pine);box-shadow:0 1px 5px #28483b24}
+.login form{margin-top:32px}
+.login form>.bare{display:flex;margin:12px auto 0;color:var(--green)}
 .input-wrap{position:relative}
 .input-wrap input{height:54px;padding-left:46px}
 .input-wrap input:not(#email){padding-right:48px}
 .input-wrap>span,.reveal{position:absolute;top:50%;transform:translateY(-50%);color:#698077}
 .input-wrap>span{left:16px;pointer-events:none}
 .reveal{right:5px;background:none;border:none;padding:12px}
-#enter{display:flex;width:100%;margin-top:28px;height:53px;gap:15px;font-size:1rem}
+.login-action{display:flex;width:100%;margin-top:28px;height:53px;gap:15px;font-size:1rem}
 .assistance{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:26px;font-size:.85rem}
 .assistance svg{width:17px}
 .status{font-size:.9rem;overflow-wrap:anywhere;border-radius:9px;background:var(--mint);color:#215940;padding:12px 15px}
@@ -113,9 +112,22 @@ dialog[aria-busy=true] .dialog-body{opacity:.75}
 .org-name{margin-top:5px}
 .actions{justify-content:flex-end;margin-top:25px;gap:8px}
 .person{display:flex;gap:8px;align-items:center;padding:15px 0;border-top:1px solid #e5e8df;flex-wrap:wrap}
-.person .email{flex:auto;font-size:.89rem;font-weight:600}
+.person .email{flex:1 1 175px;font-size:.89rem;font-weight:600}
 .people-list{margin-top:22px;max-height:30vh;overflow:auto}
+.people-list h3{font-size:1rem;margin-bottom:12px}
 .person select{width:121px;height:38px;font-size:.88rem;padding:0 8px}
+.access-guide{font-size:.9rem}
+.org-admin{margin-top:18px;padding:16px 18px;background:#eef5ed;border:1px solid #d4e2d7;border-radius:13px}
+.org-admin .row{gap:8px}
+.org-admin h3{font-size:1rem}
+.org-admin .tag:not(.pending){color:var(--pine);background:#dbeadf}
+.org-admin p{font-size:.86rem;color:#4f655e}
+.org-admin .person{padding:12px 0 0;border:0}
+.org-admin .person+p{margin-top:10px}
+.org-admin select{width:135px}
+.admin-vacancy{display:flex;align-items:center;gap:9px 16px;flex-wrap:wrap;margin-top:12px}
+.admin-vacancy p{flex:1 1 220px}
+.wide .dialog-body>.status{margin-top:12px}
 .add-person{margin-top:20px;padding-top:20px;border-top:1px solid var(--border)}
 .add-person p{font-size:.86rem;margin-top:5px}
 .group{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,30%);gap:12px}
@@ -146,9 +158,9 @@ dd{font-weight:600;overflow-wrap:anywhere;margin-left:0;text-align:right}
   .brand img{width:47px;height:27px}
   .login-pane{padding:32px 6.5vw 38px}
   .login h2{font-size:2rem}
-  .choices{margin:22px 0}
+  .login form{margin-top:24px}
   #intro{font-size:.92rem}
-  #enter{margin-top:22px}
+  .login-action{margin-top:22px}
   .assistance{margin-top:22px;font-size:.8rem}
   .account{gap:8px}
   .bar .brand{font-size:.98rem}
@@ -160,6 +172,9 @@ dd{font-weight:600;overflow-wrap:anywhere;margin-left:0;text-align:right}
   .figures strong{font-size:1.7rem}
   .panel .cluster{margin-top:10px}
   .person .email{flex-basis:100%}
+  .org-admin{padding:14px}
+  .org-admin .person select{flex:1 1 100%}
+  .org-admin .person button,.admin-vacancy button{flex:auto}
   .group{display:block}
 }
 @media(max-width:560px){
@@ -171,7 +186,6 @@ dd{font-weight:600;overflow-wrap:anywhere;margin-left:0;text-align:right}
   .cards .card .cluster .primary{flex-basis:100%!important}
   .landscape{right:-75px}
   .identity h1{font-size:2.1rem}
-  .choices button{font-size:.85rem}
   .figures{grid-template-columns:1fr}
   .figures .card{flex-direction:row;justify-content:space-between;padding:14px 18px}
   .figures .row{font-size:.93rem}

@@ -10,8 +10,8 @@
   <meta name="theme-color" content="#103e36">
   <title>BCRA Donation Manager</title>
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./ui.js"></script>
+  <link rel="stylesheet" href="./style.css?v=invite1">
+  <script type="module" src="./ui.js?v=invite1"></script>
 </head>
 <body>
   <main id="access">
@@ -27,10 +27,6 @@
       <section class="login" aria-labelledby="welcome">
         <h2 id="welcome">Welcome back</h2>
         <p id="intro">Sign in to access your organization.</p>
-        <div class="choices" role="group" aria-label="Account access">
-          <button type="button" id="sign-in" aria-pressed="true">Sign in</button>
-          <button type="button" id="activate" aria-pressed="false">Activate account</button>
-        </div>
         <form id="credentials" method="post">
           <label for="email">Email address</label>
           <div class="input-wrap">
@@ -43,19 +39,11 @@
             <input name="password" id="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="Enter your password">
             <button type="button" class="reveal" aria-label="Show password" data-icon="eye"></button>
           </div>
-          <div id="repeat" hidden>
-            <label for="confirm">Confirm password</label>
-            <div class="input-wrap">
-              <span data-icon="lock"></span>
-              <input id="confirm" type="password" autocomplete="new-password" disabled maxlength="128" placeholder="Repeat your password">
-              <button type="button" class="reveal" aria-label="Show confirmation password" data-icon="eye"></button>
-            </div>
-          </div>
           <div id="login-message" role="status"></div>
-          <button id="enter" type="submit" class="primary" disabled><span>Sign in</span><span data-icon="arrow"></span></button>
+          <button id="enter" type="submit" class="primary login-action" disabled><span>Sign in</span><span data-icon="arrow"></span></button>
         </form>
         <noscript>Enable JavaScript to sign in.</noscript>
-        <p class="assistance"><span data-icon="shield"></span><span id="hint">Need access? Contact your organization admin.</span></p>
+        <p class="assistance"><span data-icon="shield"></span><span id="hint">Need an invitation? Contact your organization admin.</span></p>
       </section>
     </div>
   </main>

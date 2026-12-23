@@ -1,4 +1,4 @@
-import {login, activate, logout, call, resume, site} from './connection.js'
+import {login, logout, call, resume, site, finishInvite, sendInvite} from './connection.js?v=invite1'
 
 const $ = id => document.getElementById(id)
 const roles = {admin:'Admin', treasurer:'Treasurer', staff:'Staff', owner:'Site owner', none:'No access', revoke:'No access'}
@@ -47,7 +47,7 @@ function message(target, value='', error=false) {
 }
 const inform=(text,error=false)=>message($('notice'),text,error)
 const failure=e=>e?.message || 'Unable to complete this request. Try again.'
-let activating=false, directory, archived=false, viewToken=0
+let directory, archived=false, viewToken=0
 const modal=$('modal'), review=$('confirm-modal'), form=$('credentials')
 document.querySelectorAll('[data-icon]').forEach(n=>n.append(icon(n.dataset.icon)))
 
@@ -57,52 +57,91 @@ function visibility(button, visible) {
   button.setAttribute('aria-label',(visible?'Hide':'Show')+(input.id==='confirm'?' confirmation':'')+' password')
   button.replaceChildren(icon(visible?'conceal':'eye'))
 }
-for(const b of form.querySelectorAll('.reveal')) b.onclick=()=>visibility(b,b.previousElementSibling.type==='password')
-function mode(next) {
-  activating=next
-  $('sign-in').setAttribute('aria-pressed',String(!next))
-  $('activate').setAttribute('aria-pressed',String(next))
-  $('welcome').textContent=next?'Activate account':'Welcome back'
-  $('intro').textContent=next?'Use the email your administrator approved.':'Sign in to access your organization.'
-  $('repeat').hidden=$('confirm').disabled=!next
-  $('confirm').required=next
-  $('confirm').setCustomValidity('')
-  $('password').minLength=next?15:1
-  $('password').autocomplete=next?'new-password':'current-password'
-  $('password').placeholder=next?'15–128 characters':'Enter your password'
-  $('password').value=$('confirm').value=''
-  $('enter').firstElementChild.textContent=next?'Activate account':'Sign in'
-  $('hint').textContent=next?'Activation requires a verified email and assigned access.':'Need access? Contact your organization admin.'
-  for(const b of form.querySelectorAll('.reveal')) visibility(b,false)
-  message($('login-message'))
+function toggleVisibility(){
+  visibility(this,this.previousElementSibling.type==='password')
 }
-function busyAuth(flag) {
-  for(const id of ['enter','sign-in','activate']) $(id).disabled=flag
-  form.setAttribute('aria-busy',String(flag))
+form.querySelector('.reveal').onclick=toggleVisibility
+function busyAuth(flag,target=form) {
+  for(const control of target.elements)control.disabled=flag
+  target.setAttribute('aria-busy',String(flag))
 }
-$('sign-in').onclick=()=>{if(activating) mode(false)}
-$('activate').onclick=()=>{if(!activating) mode(true)}
-form.oninput=()=>$('confirm').setCustomValidity('')
 form.onsubmit=async e=>{
   e.preventDefault()
-  if($('enter').disabled)return
+  if(!form.isConnected || $('enter').disabled)return
   const email=$('email').value.trim(), password=$('password').value
-  if(activating && password!==$('confirm').value){
-    $('confirm').setCustomValidity('Passwords do not match.')
-    $('confirm').reportValidity()
-    return
-  }
   busyAuth(true)
-  message($('login-message'),activating?'Activating account…':'Signing in…')
-  try {
-    const result=await (activating?activate:login)(email,password)
-    if(result) enter(result)
-    else {
-      mode(false)
-      message($('login-message'),'Check your inbox for a verification link. After verification, return here to sign in.')
-    }
-  } catch(err){message($('login-message'),failure(err),true)}
+  message($('login-message'),'Signing in…')
+  try {enter(await login(email,password))}
+  catch(err){message($('login-message'),failure(err),true)}
   finally{busyAuth(false)}
+}
+/* Only a server-verified invitation can reach this form. The identity
+   comes from the invitation session and is never taken from a field. */
+function showInvitation(email){
+  const setup=el('form'), feedback=el('div')
+  setup.method='post'
+  feedback.setAttribute('role','status')
+  const welcome=$('welcome'), intro=$('intro'), hint=$('hint')
+  const original=[welcome.textContent,intro.textContent,hint.textContent]
+  welcome.textContent='Set your password'
+  intro.replaceChildren('Your invitation is for ',el('strong','email',email),'.')
+  hint.textContent='Use 15 to 128 characters for your password.'
+  function passwordField(id,label){
+    const l=el('label','',label), input=el('input')
+    input.id=l.htmlFor=id
+    input.type='password'
+    input.required=true
+    input.minLength=15
+    input.maxLength=128
+    input.autocomplete='new-password'
+    const reveal=button('','reveal',toggleVisibility)
+    setup.append(l,el('div','input-wrap',el('span','',icon('lock')),input,reveal))
+    visibility(reveal,false)
+    return input
+  }
+  const password=passwordField('new-password','New password')
+  const confirm=passwordField('confirm','Confirm password')
+  const save=el('button','primary login-action','Set password',icon('arrow'))
+  save.type='submit'
+  function back(saved){
+    setup.reset()
+    setup.replaceWith(form)
+    welcome.textContent=original[0]
+    intro.textContent=original[1]
+    hint.textContent=original[2]
+    form.reset()
+    visibility(form.querySelector('.reveal'),false)
+    if(saved)$('email').value=email
+    message($('login-message'),saved?'Password set. Sign in with your new password.':'')
+    $(saved?'password':'email').focus()
+  }
+  const cancel=button('Back to sign in','bare',async()=>{
+    busyAuth(true,setup)
+    await logout().catch(()=>{})
+    back(false)
+  })
+  setup.append(feedback,save,cancel)
+  setup.oninput=()=>confirm.setCustomValidity('')
+  setup.onsubmit=async e=>{
+    e.preventDefault()
+    if(save.disabled || !setup.isConnected)return
+    if(password.value.length<15 || password.value.length>128){
+      message(feedback,'Use 15 to 128 characters for your password.',true)
+      return
+    }
+    if(password.value!==confirm.value){
+      confirm.setCustomValidity('Passwords do not match.')
+      confirm.reportValidity()
+      return
+    }
+    busyAuth(true,setup)
+    message(feedback,'Saving your password…')
+    try {await finishInvite(password.value);back(true)}
+    catch(err){message(feedback,failure(err),true)}
+    finally{busyAuth(false,setup)}
+  }
+  form.replaceWith(setup)
+  password.focus()
 }
 $('exit').onclick=async()=>{
   $('exit').disabled=true
@@ -121,7 +160,8 @@ function leave(){
   $('app').hidden=true
   $('access').hidden=false
   form.reset()
-  mode(false)
+  visibility(form.querySelector('.reveal'),false)
+  message($('login-message'))
 }
 function enter(result){
   directory=result
@@ -285,72 +325,171 @@ function changeStatus(org){
   f.prepend(el('p','',org.archived?'Restoring gives members access again with their previous roles.':'Archiving suspends access and preserves existing records and assignments.'),field('Type the exact organization name to confirm','confirm-name',confirm))
   modal.showModal()
 }
-function roleSelect(value){
-  const options={staff:roles.staff,treasurer:roles.treasurer}
-  if(directory.site_owner)options.admin=roles.admin
-  return select(options,value)
+function roleSelect(value,canAppoint){
+  const options=value==='admin'?{'':'Change role'}:{}
+  options.staff=roles.staff
+  options.treasurer=roles.treasurer
+  if(canAppoint)options.admin=roles.admin
+  return select(options,value==='admin'?'':value)
 }
 function showPeople(org){
+  if(!controls(org) || org.archived)return
   const ctx=openDialog('People',org)
   modal.className='wide'
   modal.showModal()
-  const list=el('div','people-list')
-  ctx.body.append(list)
-  let loadId=0
-  async function load(note=''){
+  const admin=el('section','org-admin'), list=el('div','people-list'), add=el('form','add-person')
+  const overview=directory.site_owner
+    ?'As site owner, you oversee all organizations. Each can have one admin who manages staff and treasurers.'
+    :'You manage staff and treasurers here. Only the site owner can change the organization admin.'
+  ctx.body.append(el('p','access-guide',overview),ctx.feedback,admin,list,add)
+  let loadId=0, canAppoint=false
+  function personRow({email,role,pending}){
+    const row=el('div','person',el('span','email',email))
+    if(pending && role!=='admin')row.append(el('span','tag pending','Pending'))
+    if((!directory.site_owner && role==='admin') || email.toLowerCase()===directory.email.toLowerCase()){
+      if(role!=='admin')row.append(el('span','tag',roles[role]))
+      return row
+    }
+    const choice=roleSelect(role,canAppoint)
+    choice.setAttribute('aria-label','Role for '+email)
+    const initial=choice.value
+    const edit=button('Save','small',()=>{
+      const desired=choice.value
+      choice.value=initial
+      choice.onchange()
+      confirmGrant(email,desired,role)
+    })
+    edit.hidden=true
+    const resend=pending?button('Resend','small',()=>confirmResend(email,role)):null
+    choice.onchange=()=>{
+      edit.hidden=choice.value===initial
+      if(resend)resend.hidden=!edit.hidden
+    }
+    row.append(choice,edit)
+    if(resend)row.append(resend)
+    row.append(button('Revoke','small danger',()=>confirmGrant(email,'revoke',role)))
+    return row
+  }
+  function render(people){
+    const current=people.find(person=>person.role==='admin')
+    const members=people.filter(person=>person.role!=='admin')
+    canAppoint=directory.site_owner && !current
+    const email=el('input'), role=roleSelect('staff',canAppoint)
+    email.type='email'
+    email.maxLength=254
+    email.autocomplete='off'
+    const state=!current?'Vacant':current.pending?'Invitation pending':'Assigned'
+    admin.replaceChildren(el('div','row',el('h3','','Organization admin'),el('span',current?.pending?'tag pending':'tag',state)))
+    if(current){
+      admin.append(personRow(current))
+      if(directory.site_owner)admin.append(el('p','','To appoint someone else, change the current role or revoke access first.'))
+    }else if(canAppoint){
+      const assign=button('Assign admin','small',()=>{
+        role.value='admin'
+        role.onchange()
+        email.focus()
+      })
+      const note=members.length?'Invite someone or select Admin beside an existing member.':'Invite someone to manage this organization.'
+      admin.append(el('div','admin-vacancy',el('p','',note),assign))
+    }
+    list.replaceChildren(el('h3','','Staff and treasurers'))
+    list.hidden=!members.length
+    for(const member of members)list.append(personRow(member))
+    const title=el('h3'), explanation=el('p')
+    role.onchange=()=>{
+      const appointing=role.value==='admin'
+      title.textContent=appointing?'Assign admin':'Add person'
+      explanation.textContent=appointing?'Enter the email address of the person who will administer this organization.':'Review the address and role before sending an invitation or granting access.'
+    }
+    role.onchange()
+    add.replaceChildren(title,explanation,el('div','group',field('Email address','member-email',email),field('Role','member-role',role)),el('div','actions',el('button','primary','Review access')))
+    add.onsubmit=e=>{
+      e.preventDefault()
+      const address=email.value.trim().toLowerCase()
+      const person=people.find(p=>p.email.toLowerCase()===address)
+      if(address===directory.email.toLowerCase()){
+        message(ctx.feedback,directory.site_owner?'Your site owner access applies to every organization. Choose another email address.':'You already manage this organization. Choose another email address.',true)
+        return
+      }
+      if(person && role.value!=='admin'){
+        message(ctx.feedback,'This person already has a role. Use the controls beside their email to change it.',true)
+        return
+      }
+      const desired=role.value
+      if(desired==='admin')email.value=''
+      role.value='staff'
+      role.onchange()
+      confirmGrant(address,desired,person?.role || 'none')
+    }
+    admin.hidden=add.hidden=false
+  }
+  async function load(note='',error=false){
     const request=++loadId
+    canAppoint=false
+    admin.replaceChildren()
+    add.replaceChildren()
+    add.onsubmit=null
+    admin.hidden=add.hidden=true
+    list.hidden=false
+    list.replaceChildren(el('p','','Loading people…'))
     try{
       const people=await call('people',{org_id:org.id})
       if(request!==loadId || !ctx.body.isConnected || !modal.open)return
-      list.replaceChildren()
-      if(!people.length)list.append(el('p','','No organization roles assigned.'))
-      for(const person of people){
-        const {email,role,pending}=person
-        const row=el('div','person',el('span','email',email))
-        if(pending)row.append(el('span','tag pending','Pending'))
-        if((!directory.site_owner && role==='admin') || email.toLowerCase()===directory.email.toLowerCase()){
-          row.append(el('span','tag',roles[role]))
-        }else{
-          const choice=roleSelect(role)
-          choice.setAttribute('aria-label','Role for '+email)
-          const edit=button('Save','small',()=>confirmGrant(email,choice.value,role))
-          edit.hidden=true
-          choice.onchange=()=>edit.hidden=choice.value===role
-          row.append(choice,edit,button('Revoke','small danger',()=>confirmGrant(email,'revoke',role)))
-        }
-        list.append(row)
-      }
-      message(ctx.feedback,note)
+      render(people)
+      message(ctx.feedback,note,error)
     }catch(err){
       if(request!==loadId || !ctx.body.isConnected || !modal.open)return
+      admin.hidden=add.hidden=true
+      list.hidden=false
       list.replaceChildren(button('Reload people','',()=>load()))
       message(ctx.feedback,[note,failure(err)].join(' '),true)
     }
   }
+  async function invite(email,role){
+    const uncertain='Access is pending. We could not confirm delivery. Check with the recipient before resending.'
+    try{
+      const result=await sendInvite(org.id,email,role)
+      if(result.sent===true)return load(result.notice || 'Invitation sent.')
+      return load(result.notice || uncertain,true)
+    }catch{
+      return load(uncertain,true)
+    }
+  }
+  function confirmResend(email,role){
+    if(!directory.site_owner && role==='admin')return
+    const check=openDialog('Resend invitation?',org,review)
+    check.body.append(el('p','','Send a new invitation to ',el('strong','email',email),' for the ',roles[role],' role?'))
+    operation(check,'Resend invitation',async()=>{
+      await invite(email,role)
+      review.close()
+    })
+    review.showModal()
+  }
   function confirmGrant(email,role,previous){
-    const revoke=role==='revoke'
-    const check=openDialog(revoke?'Revoke access?':'Confirm access',org,review)
+    if(!directory.site_owner && (role==='admin' || previous==='admin'))return
+    if(role==='admin' && !canAppoint)return
+    const revoke=role==='revoke', adding=previous==='none'
+    const check=openDialog(role==='admin'?'Assign admin?':revoke?'Revoke access?':adding?'Add person?':'Confirm access',org,review)
     const summary=el('dl','summary-list')
     for (const [key,value] of [['Email address',email],['Current role',roles[previous]],['New role',roles[role]]])summary.append(el('dt','',key),el('dd','',value))
-    check.body.append(summary,el('p','',revoke?'This only removes access to this organization.':'Verified accounts with a password receive access immediately. Others must activate their account. No invitation email will be sent.'))
-    operation(check,revoke?'Revoke access':'Confirm access',async()=>{
-      const result=await call('grant',{org_id:org.id,email,role,previous})
+    const explanation=revoke?'This removes access or cancels the pending invitation for this organization only.':
+      adding?'Verified users who already have a password get access immediately. New users receive an email invitation to set a password.':
+      'This changes the role for this organization only. No new invitation will be sent.'
+    check.body.append(summary,el('p','',explanation))
+    if(role==='admin')check.body.append(el('p','','This person will manage staff and treasurers for this organization. You retain site owner access.'))
+    if(previous==='admin')check.body.append(el('p','','The administrator role will be vacant until you appoint someone else.'))
+    operation(check,revoke?'Revoke access':adding?'Add and invite':'Confirm access',async()=>{
+      try{
+        const result=await call('grant',{org_id:org.id,email,role,previous})
+        if(adding && result.pending)await invite(email,role)
+        else await load(revoke?'Access revoked.':result.pending?'Role updated. Access is pending.':adding?'Access granted. They can sign in with their existing password.':'Access updated.')
+      }catch(err){
+        await load(failure(err),true)
+      }
       review.close()
-      add.reset()
-      list.replaceChildren()
-      await load(revoke?'Access revoked.':result.pending?'Access pending activation. No invitation email was sent.':'Access updated.')
     },revoke)
     review.showModal()
   }
-  const add=el('form','add-person')
-  const email=el('input'),role=roleSelect('staff')
-  email.type='email'
-  email.maxLength=254
-  email.autocomplete='off'
-  add.append(el('h3','','Add person'),el('p','','New users must activate their account. No invitation email is sent.'),el('div','group',field('Email address','member-email',email),field('Role','member-role',role)),el('div','actions',el('button','primary','Review access')))
-  add.onsubmit=e=>{e.preventDefault();confirmGrant(email.value.trim().toLowerCase(),role.value,'none')}
-  ctx.body.append(add)
-  list.append(el('p','','Loading people…'))
   load()
 }
 async function start(){
@@ -366,7 +505,7 @@ async function start(){
   }
   try{
     const result=await resume()
-    if(result)enter(result)
+    if(result?.invite===true && result.email)showInvitation(result.email)
   }catch(err){message($('login-message'),failure(err),true)}
   finally{busyAuth(false)}
 }
