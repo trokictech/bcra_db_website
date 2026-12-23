@@ -1,5 +1,5 @@
 import {records,rollover} from './connection.js?v=cycles5'
-import {ageAt,within,cyclesFor,csv,localDay,fold,labels} from './ledger.js?v=register7'
+import {ageAt,within,cyclesFor,csv,localDay,fold,labels} from './ledger.js?v=legend8'
 
 /* Preview the last matching agreement in the selected cycle for each
    beneficiary. Treat ambiguous coverage as an exception for manual review. */
