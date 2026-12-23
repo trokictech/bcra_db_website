@@ -2,6 +2,7 @@
    export contents in browser storage. Monetary calculations use cents. */
 export const tables=['donors','beneficiaries','enrollments','sponsorships','pledges','donations','donation_allocations','campaigns','org_cycles']
 export const labels={family:'Family',student:'Student',orphan:'Orphan'}
+export const ageLimits={orphan:18,student:24}
 export const sum=(rows,key)=>rows.reduce((s,row)=>s+Number(row[key]||0),0)
 export const fold=value=>String(value??'').toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replaceAll('đ','d')
 const unique=values=>[...new Set(values.filter(Boolean))].join(' · ')
@@ -119,11 +120,11 @@ export function summarize(data,today){
     const history=forMember(b.id).sort((a,b)=>b.start_on.localeCompare(a.start_on))
     const e=history.find(e=>phase(e.start_on,e.end_on,today)==='Active')||history[0]
     const rows=memberships(b.id).sort((a,b)=>b.end.localeCompare(a.end))
-    const now=rows.filter(s=>s.period==='Active'),latest=now[0]||rows[0]
+    const now=rows.filter(s=>s.period==='Active')
     const age=ageAt(b.dob,today)
     const contractFields=entry=>{
-      const program=entry?.program||b.legacy_program
-      const limit=program==='orphan'?18:program==='student'?24:null
+      const program=entry?.program||b.legacy_program||(b.kind==='family'?'family':undefined)
+      const limit=ageLimits[program]??null
       const ageBand=!b.dob&&(limit||b.kind==='person')?'missing':!limit||age==null?'':
         age>=limit?'reached':age===limit-1?'approaching':''
       const limitDate=limit&&age!=null?anniversary(b.dob,limit):null
@@ -132,15 +133,22 @@ export function summarize(data,today){
       const end=entry?.end_on
       const withinYear=!!end&&today<=end&&end<=horizon
       const expiry=!entry?'missing':!end?'open':end<today?'expired':cycleOf(end)||(withinYear?'year':'later')
-      const contractSponsored=!!entry?.id&&now.some(s=>s.enrollment_id===entry.id)
+      /* A person can have moved to a different program. Keep the sponsor
+         and status on the same contract as the displayed dates. */
+      const agreements=rows.filter(s=>s.enrollment_id===entry?.id)
+      const active=agreements.find(s=>s.period==='Active')
+      const latest=active||agreements[0]
+      const contractSponsored=!!active
+      const status=active?'Sponsored':now.length?'Sponsored elsewhere':
+        agreements.some(s=>s.period==='Upcoming')?'Upcoming':'No current sponsor'
       return {legacy:entry?.legacy_id||b.legacy_id,program,ageBand,limit,limitDate,limitCycle,expiry,withinYear,contractSponsored,
+        status,primary:latest?.primary,secondary:latest?.secondary,
         school:entry?.school,gpa:entry?.gpa,start:entry?.start_on,end,
         contract:entry?phase(entry.start_on,entry.end_on,today):'Missing',warning:warning?'Review age':''}
     }
     const row={id:b.id,notes:b.notes,city_id:b.city_id,manager_id:b.manager_id,local_organization_id:b.local_organization_id,name:b.display_name,dob:b.dob,age,adults:b.adults,children:b.children,
       email:b.email,phone:b.phone,city:b.city,address:b.address,manager:b.manager,organization:b.local_organization,
-      ...contractFields(e),primary:latest?.primary,secondary:latest?.secondary,
-      status:now.length?'Sponsored':rows.some(r=>r.period==='Upcoming')?'Upcoming':'No current sponsor',
+      ...contractFields(e),
       search:unique([...history.map(h=>h.legacy_id),...rows.flatMap(r=>[r.primary,r.secondary])])}
     if(history.length>1)row.otherContracts=history.filter(entry=>entry!==e).map(contractFields)
     return row
@@ -177,29 +185,50 @@ export function share(row,from,to){
   const days=BigInt(span(row.start,row.end))
   return Number((BigInt(row.total)*BigInt(span(start,end))+days/2n)/days)
 }
-export function filterRows(rows,state){
-  const {q,from,to,program,status,period,role,contract,eligibility,warning,manager,donor_id}=state
+export function changeProgram(state,program){
+  state.program=program
+  if(program==='family'){
+    state.eligibility=''
+    if(state.warning)state.warning=false
+    return
+  }
+  state.household=''
+  const cycle=/^(current|next)(\d+)?$/.exec(state.eligibility)
+  if(!cycle)return
+  const limit=ageLimits[program]
+  state.eligibility=limit&&cycle[2]&&Number(cycle[2])!==limit?'':cycle[1]+(limit??'')
+}
+const householdSize=r=>Number.isInteger(r.adults)&&Number.isInteger(r.children)?r.adults+r.children:null
+function matchesHousehold(r,household){
+  if(r.program!=='family')return false
+  if(household==='withChildren')return r.children>0
+  if(household==='noChildren')return r.children===0
+  return household==='unknown'&&householdSize(r)==null
+}
+export function filterRows(rows,state,searchCache){
+  const {q,from,to,program,status,period,role,contract,eligibility,household,warning,manager,donor_id}=state
   const words=fold(q).split(/\s+/).filter(Boolean)
-  const matches=r=>{
+  const matches=(r,source=r)=>{
     if((program&&program!==r.program)||(status&&status!==r.status)||(period&&period!==r.period)||
        (role&&role!==r.role)||(warning&&!r.warning)||
        (manager&&manager!==r.manager)||(donor_id&&r.donor_id!==donor_id))return false
     if(contract&&contract!==r.contract&&(contract==='year'?!r.withinYear:contract!==r.expiry))return false
-    if(eligibility&&eligibility!==r.ageBand&&(!r.limitCycle||eligibility!==r.limitCycle+r.limit))return false
-    /* A current sponsor of another program cannot satisfy a combined
-       eligibility or contract filter for this enrollment. */
-    if(status==='Sponsored'&&(program||contract||eligibility)&&r.contract&&!r.contractSponsored)return false
+    if(eligibility&&eligibility!==r.ageBand&&eligibility!==r.limitCycle&&(!r.limitCycle||eligibility!==r.limitCycle+r.limit))return false
+    if(household&&!matchesHousehold(r,household))return false
     if((state.city_id&&r.city_id!==state.city_id)||(state.manager_id&&r.manager_id!==state.manager_id)||
        (state.local_organization_id&&r.local_organization_id!==state.local_organization_id))return false
     if(state.note&&(state.note==='yes')!==hasNotes(r))return false
     if((from||to)&&r.contract==='Missing')return false
     if(!within(r.start,r.end,from,to))return false
     if(!words.length)return true
+    if(searchCache?.has(source))return searchCache.get(source)
     const {notes,primaryNote,secondaryNote,otherContracts,ageBand,limit,limitDate,limitCycle,expiry,withinYear,contractSponsored,...fields}=r
     const haystack=fold(Object.values(fields).join(' '))
-    return words.every(word=>haystack.includes(word))
+    const found=words.every(word=>haystack.includes(word))
+    searchCache?.set(source,found)
+    return found
   }
-  if(!from&&!to&&!contract&&!program)return rows.filter(matches)
+  if(!from&&!to&&!contract&&!program)return rows.filter(r=>matches(r))
   /* Keep one row per person. The displayed contract takes precedence when
      it qualifies. Otherwise use the newest matching enrollment, including
      the program and dates that the table and CSV will actually show. */
@@ -208,16 +237,40 @@ export function filterRows(rows,state){
     if(matches(r))result.push(r)
     else if(r.otherContracts)for(const fields of r.otherContracts){
       const candidate={...r,...fields}
-      if(matches(candidate)){result.push(candidate);break}
+      if(matches(candidate,fields)){result.push(candidate);break}
     }
   }
   return result
+}
+export function filterCounts(rows,state,key,values,cache){
+  const counts=new Map(Array.from(values,value=>[value,0]))
+  /* Directory references belong to the person, so count the selected
+     rows once regardless of the number of available directory entries. */
+  if(['city_id','manager_id','local_organization_id'].includes(key)){
+    const matches=filterRows(rows,{...state,[key]:''},cache)
+    if(counts.has(''))counts.set('',matches.length)
+    for(const r of matches){
+      const id=r[key]
+      if(id&&counts.has(id))counts.set(id,counts.get(id)+1)
+    }
+    return counts
+  }
+  /* Each option can select a different enrollment. Reuse text matches
+     only within this request and only for the same enrollment. */
+  const searchCache=state.q&&key!=='q'?cache||new WeakMap():undefined
+  for(const value of counts.keys()){
+    const choice={...state}
+    if(key==='program')changeProgram(choice,value)
+    else choice[key]=value
+    counts.set(value,filterRows(rows,choice,searchCache).length)
+  }
+  return counts
 }
 export function sortRows(rows,sorts){
   const collator=new Intl.Collator('en',{numeric:true,sensitivity:'base'})
   return [...rows].sort((a,b)=>{
     for(const [field,dir] of sorts){
-      const x=a[field],y=b[field]
+      const x=field==='household'?householdSize(a):a[field],y=field==='household'?householdSize(b):b[field]
       if(x===y)continue
       if(x==null||x===''){if(y==null||y==='')continue;return 1}
       if(y==null||y==='')return -1

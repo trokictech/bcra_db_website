@@ -1,4 +1,4 @@
-import {openAssignments,cityTags,symbol} from './assignments.js?v=eligibility6'
+import {openAssignments,cityTags,symbol} from './assignments.js?v=register7'
 import {editSlots} from './record-forms.js?v=cycles5'
 
 /* Shared directory data is scoped to the open organization. A manager is

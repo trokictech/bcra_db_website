@@ -1,9 +1,9 @@
-import {openAssignments,symbol} from './assignments.js?v=eligibility6'
-import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=eligibility6'
+import {openAssignments,symbol} from './assignments.js?v=register7'
+import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=register7'
 import {records,reviewLegacy,directoryRecords,assignCities} from './connection.js?v=cycles5'
 import {openRecord} from './record-forms.js?v=cycles5'
-import {tables,labels,sum,localDay,anniversary,summarize,dateShortcuts,hasNotes,filterRows,sortRows,share,csv} from './ledger.js?v=eligibility6'
-import {renewalReview,rolloverReview} from './renewals.js?v=eligibility6'
+import {tables,labels,ageLimits,sum,localDay,anniversary,summarize,dateShortcuts,hasNotes,changeProgram,filterCounts,filterRows,sortRows,share,csv} from './ledger.js?v=register7'
+import {renewalReview,rolloverReview} from './renewals.js?v=register7'
 
 const views={
   sponsorship:['Sponsorships','New sponsorship','name program primary secondary start end period total paid due status','end',-1],
@@ -16,7 +16,7 @@ const views={
 }
 const headings={linked:'Beneficiaries',places:'Assigned cities',city_names:'City names',source_index:'Original index',reason:'Review reason',name:'Name',legacy:'Legacy ID',company:'Company',city:'City',email:'Email',phone:'Phone',address:'Address',
   primary:'Sponsor',secondary:'Co-sponsor',program:'Program',start:'Start',end:'End',total:'Pledged',paid:'Paid',due:'Balance',
-  count:'Pledges',age:'Age',status:'Status',period:'Coverage',campaign:'Campaign',reference:'Reference',recipient:'Beneficiary',
+  count:'Pledges',age:'Age',household:'Household',status:'Status',period:'Coverage',campaign:'Campaign',reference:'Reference',recipient:'Beneficiary',
   role:'Role',share:'In range',donor_code:'Donor ID',made:'Pledged on',last_payment:'Last payment',transaction:'Transaction ID',
   qbid:'QuickBooks ID',contract:'Contract',school:'School',gpa:'GPA',adults:'Adults',children:'Children',warning:'Age flag',expiry:'Contract expiry',
   manager:'Manager',organization:'Local organization',unassigned:'Unallocated',dob:'Date of birth'}
@@ -25,17 +25,35 @@ const amounts=new Set(['paid','total','due','share','unassigned'])
 const dates=new Set(['start','end','dob','made','last_payment'])
 const prettyDate=new Intl.DateTimeFormat('en-CA',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'})
 const date=value=>value?prettyDate.format(new Date(value+'T00:00:00Z')):'—'
+const dateRange=range=>date(range.start)+' – '+date(range.end)
 const expiryText={expired:'Expired',current:'Ends this cycle',next:'Ends next cycle',year:'Ends within 12 months',
-  later:'Ends after 12 months',open:'Open-ended contract',missing:'Missing contract'}
-const ageChoices=[
-  ['approaching','Approaching limit'],['reached','Reached limit'],
-  ['current18','Turning 18 this cycle'],['next18','Turning 18 next cycle'],
-  ['current24','Turning 24 this cycle'],['next24','Turning 24 next cycle'],['missing','Missing date of birth']
-]
-const contractChoices=[
-  ['Active','Active'],['Upcoming','Upcoming'],['current','Expiring this cycle'],['next','Expiring next cycle'],
-  ['year','Expiring within 12 months'],['Ended','Expired'],['open','Open-ended'],['Missing','Missing contract']
-]
+  later:'Ends after 12 months',open:'Open-ended',missing:'No contract'}
+const householdChoices=[['withChildren','With children'],['noChildren','No children'],['unknown','Missing household counts']]
+function ageChoices(program,cycles){
+  const limit=ageLimits[program]
+  const options=[['approaching',limit?'Approaching '+limit:'Approaching limit'],['reached',limit?limit+' and over':'Reached limit']]
+  for(const [key] of cycles)options.push([key+(limit||''),(limit?'Turning '+limit:'Reaching limit')+(key==='current'?' this cycle':' next cycle')])
+  return [...options,['missing','Missing date of birth']]
+}
+function contractChoices(cycles){
+  return [['Active','Active'],['Upcoming','Upcoming'],
+    ...cycles.map(([key,,range])=>[key,expiryText[key]+' · '+dateRange(range)]),
+    ['year','Ends within 12 months'],['Ended','Expired'],['open','Open-ended'],['Missing','No contract']]
+}
+function contractDisplay(r){
+  const {expiry,start,end}=r
+  if(expiry==='missing')return ['No contract','']
+  if(expiry==='expired')return [r.contractSponsored?'Expired · Still sponsored':'Expired',date(end)]
+  if(r.contract==='Upcoming')return [expiry==='open'?'Upcoming · Open-ended':'Upcoming',end?dateRange(r):'Starts '+date(start)]
+  if(expiry==='open')return ['Open-ended',start?'Since '+date(start):'']
+  if(expiry==='later')return ['Active',start?dateRange(r):'Ends '+date(end)]
+  return [expiryText[expiry],date(end)]
+}
+function householdText(r){
+  const adults=r.adults==null?'Adults unknown':r.adults+(r.adults===1?' adult':' adults')
+  const children=r.children==null?'Children unknown':r.children+(r.children===1?' child':' children')
+  return [adults,children]
+}
 function ageFlag(r){
   if(r.ageBand==='missing')return 'Missing date of birth'
   if(r.ageBand==='approaching')return 'Approaching '+r.limit
@@ -52,10 +70,10 @@ function ageDetail(r,today){
 }
 function expiryDetail(r){
   if(r.expiry==='missing')return [expiryText.missing,'No contract is on file.']
-  if(r.expiry==='open')return [expiryText.open,'No end date is set.']
+  if(r.expiry==='open')return [r.start?(r.contract==='Upcoming'?'Starts ':'Started ')+date(r.start):expiryText.open,'No end date is set.']
   if(r.expiry==='expired')return ['Expired on '+date(r.end),r.contractSponsored?
     'A sponsorship is still active on this contract.':'No active sponsorship on this contract.']
-  return [expiryText[r.expiry],'The contract ends on '+date(r.end)+'.']
+  return [expiryText[r.expiry],r.start?dateRange(r):'The contract ends on '+date(r.end)+'.']
 }
 const count=n=>n.toLocaleString('en-CA')
 const csvName={city:'Cities',manager:'Managers',partner:'Local-organizations',review:'Unmatched-pledges',donor:'Donors',beneficiary:'Beneficiaries',donation:'Donations',sponsorship:'Sponsorships',report:'Pledges'}
@@ -175,7 +193,8 @@ function heading(type,key){
   if(type==='donation'&&key==='start')return 'Received on'
   if(type==='donation'&&key==='paid')return 'Amount'
   if(type==='donor'&&key==='paid')return 'Donated'
-  if(type==='beneficiary'&&key==='end')return 'Contract ends'
+  if(type==='beneficiary'&&key==='end')return 'Contract'
+  if(type==='beneficiary'&&key==='status')return 'Sponsorship'
   if(type==='beneficiary'&&key==='primary')return 'Latest sponsor'
   return headings[key]
 }
@@ -183,7 +202,8 @@ export function mountWorkspace(root,org,back){
   const profile=org.role!=='treasurer',payments=org.role!=='staff'
   const format=new Intl.NumberFormat('en-CA',{style:'currency',currency:org.currency})
   const money=minor=>format.format(minor/100)
-  let today=localDay()
+  let today=localDay(),cycles=[],keyExpanded=false
+  let actionObserver
   const state=Object.fromEntries(Object.keys(views).map(k=>[k,initial(k)]))
   const nav=el('nav','record-nav'), toolbar=el('section','record-tools'), results=el('section','record-table')
   const metrics=el('div','record-metrics'),flash=el('div')
@@ -267,6 +287,13 @@ export function mountWorkspace(root,org,back){
       data=fresh
       for(const id of chosen)if(!data.cities.some(c=>c.id===id&&!c.archived))chosen.delete(id)
       today=localDay()
+      cycles=dateShortcuts(data.org_cycles,today).filter(([key])=>key==='current'||key==='next')
+      const filters=state.beneficiary
+      for(const key of ['current','next']){
+        if(cycles.some(([value])=>value===key))continue
+        if(filters.contract===key)filters.contract=''
+        if(filters.eligibility?.startsWith(key))filters.eligibility=''
+      }
       index={...summarize(data,today),...directoryIndex(data)}
       tell(note)
       render()
@@ -352,7 +379,21 @@ export function mountWorkspace(root,org,back){
   const directoryOptions=kind=>data[directoryKinds[kind].key].slice().sort((a,b)=>a.name.localeCompare(b.name))
     .map(r=>[r.id,r.name+(r.archived?' (archived)':'')])
   function renderTools(){
-    const s=state[type], update=(key,val)=>{s[key]=val;s.page=0;updateButtons();draw()}
+    const s=state[type],counters=[]
+    function update(key,val){
+      s.page=0
+      if(type==='beneficiary'&&key==='program'){
+        changeProgram(s,val)
+        s.sort=s.sort.filter(([field])=>!(val&&field==='program')&&field!==(val==='family'?'age':'household'))
+        if(!s.sort.length)s.sort=initial(type).sort
+        const program=renderTools()
+        program.focus({preventScroll:true})
+      }else{
+        s[key]=val
+        updateButtons()
+      }
+      draw()
+    }
     const controls=el('div','filter-row'),actions=primary
     actions.replaceChildren(refresh,iconButton('Export CSV','download','ws-export',exportView))
     const reset=btn('Clear filters','clear-filters',()=>go(type,{}))
@@ -371,10 +412,34 @@ export function mountWorkspace(root,org,back){
       reset.hidden=!active()
       const n=Number(!!(s.from||s.to))+['city_id','manager_id','local_organization_id','manager','donor_id','note'].filter(k=>s[k]).length
       showFilters.replaceChildren(symbol('filter'),n?'Filters ('+n+')':'Filters')
+      const cache=s.q?new WeakMap():undefined
+      for(const refreshCounts of counters)refreshCounts(cache)
     }
-    updateButtons()
-    const filter=(key,title,options)=>controls.append(select(title,options,s[key],value=>update(key,value)))
-    const notes=()=>select('All notes',[['yes','Has note'],['no','No note']],s.note,value=>update('note',value))
+    /* Change option labels in place so typing, focus and selections survive
+       a recount. Each total includes the other filters and all pages. */
+    function dropdown(key,title,options){
+      const field=select(title,options,s[key],value=>update(key,value))
+      if(type==='beneficiary'){
+        const choices=[['',title],...options],values=choices.map(([value])=>value)
+        if(key==='contract')field.className='contract-filter'
+        counters.push(cache=>{
+          const totals=badRange()?null:filterCounts(index.beneficiary,s,key,values,cache)
+          choices.forEach(([value,label],i)=>{
+            const caption=totals?label+' ('+count(totals.get(value)??0)+')':label
+            const option=field.children[i]
+            if(option.textContent!==caption)option.textContent=caption
+            if(value===(s[key]||''))field.title=caption
+          })
+        })
+      }
+      return field
+    }
+    function filter(key,title,options){
+      const field=dropdown(key,title,options)
+      controls.append(field)
+      return field
+    }
+    const notes=()=>dropdown('note','All notes',[['yes','Has note'],['no','No note']])
     if(directoryKinds[type]){
       filter('status','All records',[['Active','Active'],['Archived','Archived']])
       if(type==='city'){
@@ -384,13 +449,18 @@ export function mountWorkspace(root,org,back){
       if(s.note||index[type].some(hasNotes))controls.append(notes())
       controls.append(reset)
       if(profile)actions.append(iconButton(views[type][1],'plus','primary',()=>open(type)))
+      updateButtons()
       toolbar.replaceChildren(el('div','ws-tool-row',controls))
       return
     }
-    if(['sponsorship','beneficiary','report','review'].includes(type))filter('program','All programs',Object.entries(labels))
+    let program
+    if(['sponsorship','beneficiary','report','review'].includes(type))program=filter('program','All programs',Object.entries(labels))
     const categories=type==='review'?['Paid date present','No paid date']:type==='donor'?['Current sponsor','Past or upcoming','No sponsorship']:type==='beneficiary'?
       ['Sponsored','No current sponsor','Upcoming']:type==='donation'?['Legacy settlement','Pledge payment','Direct donation']:['Paid','Partial','Unpaid']
-    filter(type==='donor'?'period':'status',type==='donation'?'All donations':'All statuses',categories.map(x=>[x,x]))
+    if(type==='beneficiary'&&(s.status==='Sponsored elsewhere'||index.beneficiary.some(r=>
+      r.status==='Sponsored elsewhere'||r.otherContracts?.some(c=>c.status==='Sponsored elsewhere'))))
+      categories.push('Sponsored elsewhere')
+    filter(type==='donor'?'period':'status',type==='donation'?'All donations':type==='beneficiary'?'All sponsorships':'All statuses',categories.map(x=>[x,x]))
     if(['sponsorship','report'].includes(type)){
       filter('period','All periods',['Active','Ended','Upcoming'].map(x=>[x,x]))
       const toggle=btn('Balance due','chip',()=>{s.outstanding=!s.outstanding;s.page=0;renderTools();draw()})
@@ -400,8 +470,9 @@ export function mountWorkspace(root,org,back){
     if(type==='report'||type==='review')filter('role','Both roles',[['Primary','Primary'],['Co-sponsor','Co-sponsor']])
     if(type==='beneficiary'){
       controls.className+=' beneficiary-filters'
-      filter('contract','All contracts',contractChoices)
-      filter('eligibility','All ages',ageChoices)
+      filter('contract','All contracts',contractChoices(cycles))
+      if(s.program==='family')filter('household','All households',householdChoices)
+      else filter('eligibility','All ages',ageChoices(s.program,cycles))
     }
     if(canAdd(type))actions.append(iconButton(views[type][1],'plus','primary',()=>open(type,null,s.program?{program:s.program}:{})))
     if(!canAdd(type)&&type==='report'&&payments)actions.append(iconButton('Record donation','plus','primary',()=>open('donation')))
@@ -426,12 +497,19 @@ export function mountWorkspace(root,org,back){
         updateButtons()
         draw()
       })
+      if(type==='beneficiary')counters.push(cache=>{
+        options.forEach(([,label,range],i)=>{
+          const n=filterRows(index.beneficiary,{...s,from:range.start,to:range.end},cache).length
+          const caption=label+' ('+count(n)+')'
+          if(preset.children[i+1].textContent!==caption)preset.children[i+1].textContent=caption
+        })
+      })
       datesRow.append(preset)
     }
     if(type==='beneficiary'){
       for(const [kind,label] of [['city','All cities'],['manager','All managers'],['partner','All local organizations']]){
         const field=directoryKinds[kind].ref
-        datesRow.append(select(label,directoryOptions(kind),s[field],v=>update(field,v)))
+        datesRow.append(dropdown(field,label,directoryOptions(kind)))
       }
     }
     if(['sponsorship','report'].includes(type)){
@@ -459,7 +537,9 @@ export function mountWorkspace(root,org,back){
       controls.append(showFilters)
     }
     controls.append(reset)
+    updateButtons()
     toolbar.replaceChildren(row,datesRow)
+    return program
   }
   function badRange(){
     const {from,to}=state[type]
@@ -477,7 +557,8 @@ export function mountWorkspace(root,org,back){
     const rows=matching()
     if(!rows.length){tell('There are no matching rows to export.',true);return}
     const keys=(views[type][2]+' '+extra[type]).split(' ')
-    const headers=keys.map(key=>heading(type,key)+(amounts.has(key)?' ('+org.currency+')':''))
+    const headers=keys.map(key=>type==='beneficiary'&&key==='end'?'Contract ends':
+      heading(type,key)+(amounts.has(key)?' ('+org.currency+')':''))
     const sheet=rows.map(r=>keys.map(key=>amounts.has(key)?(r[key]/100).toFixed(2):key==='program'?labels[r.program]:
       key==='warning'?ageFlag(r):key==='expiry'?expiryText[r.expiry]:r[key]))
     download('BCRA-'+csvName[type]+'-'+today+'.csv',csv([headers,...sheet]))
@@ -498,8 +579,38 @@ export function mountWorkspace(root,org,back){
     document.body.append(modal)
     modal.showModal()
   }
+  function beneficiaryKey(s){
+    const family=s.program==='family'
+    const content=el('div','key-content')
+    const toggle=btn(family?'Cycle dates':'Age limits and cycle dates','key-toggle',()=>{
+      keyExpanded=!keyExpanded
+      toggle.setAttribute('aria-expanded',String(keyExpanded))
+    })
+    toggle.setAttribute('aria-expanded',String(keyExpanded))
+    if(!family){
+      const limits=el('div','key-limits')
+      for(const [program,limit] of Object.entries(ageLimits)){
+        if(s.program&&s.program!==program)continue
+        limits.append(el('div','key-group',el('strong','',labels[program]),
+          el('span','key-entry',el('span','age-square age-approaching',String(limit-1)),'Approaching'),
+          el('span','key-entry',el('span','age-square age-reached',limit+'+'),'Limit reached')))
+      }
+      content.append(limits)
+    }
+    const periods=el('div','key-periods')
+    for(const [key,label,range] of cycles){
+      const matches=s.contract===key||s.eligibility?.startsWith(key)
+      periods.append(el('span','key-period'+(matches?' selected-period':''),el('strong','',label),dateRange(range)))
+    }
+    if(!cycles.length)periods.append(el('span','','No current cycle configured'))
+    if(s.contract==='year')periods.append(el('span','key-period selected-period',el('strong','','Next 12 months'),
+      dateRange({start:today,end:anniversary(today,1)})))
+    content.append(periods)
+    return el('div','beneficiary-key',toggle,content)
+  }
   function draw(){
     hint.hide()
+    actionObserver?.disconnect()
     const s=state[type]
     primary.hidden=false
     selectedBar.hidden=true
@@ -509,6 +620,10 @@ export function mountWorkspace(root,org,back){
       return
     }
     const rows=matching(),cols=views[type][2].split(' ')
+    if(type==='beneficiary'&&s.program){
+      cols.splice(cols.indexOf('program'),1)
+      if(s.program==='family')cols[cols.indexOf('age')]='household'
+    }
     const pages=Math.max(1,Math.ceil(rows.length/s.limit))
     s.page=Math.min(s.page,pages-1)
     const first=s.page*s.limit
@@ -528,16 +643,7 @@ export function mountWorkspace(root,org,back){
       results.append(el('p','record-footnote',count(index.review.length)+' historical pledges need review and are excluded from these totals.'))
     if(type==='donation'&&rows.some(r=>r.status==='Legacy settlement'))results.append(el('p','record-footnote','Legacy settlements use the original paid date and full pledge amount. Reconcile these entries before combining them with accounting exports.'))
     if(type==='report')results.append(el('p','record-footnote','Each sponsor has one row per pledge. In range prorates the pledge by actual days of coverage. Paid and balance use the entire pledge.'))
-    if(type==='beneficiary'){
-      const periods=dateShortcuts(data.org_cycles,today)
-      const selected=new Set([s.contract,s.eligibility?.replace(/(18|24)$/,'')])
-      const ranges=periods.filter(([key])=>(key==='current'||key==='next')&&selected.has(key))
-      const context=ranges.map(([,label,range])=>label+' · '+date(range.start)+' – '+date(range.end))
-      if(s.contract==='year')context.push('Next 12 months · '+date(today)+' – '+date(anniversary(today,1)))
-      if(s.eligibility==='approaching'||s.eligibility==='reached')
-        context.push(s.eligibility==='approaching'?'Orphans aged 17 and students aged 23':'Orphans aged 18 or older and students aged 24 or older')
-      if(context.length)results.append(el('p','record-footnote',context.join('   /   ')))
-    }
+    if(type==='beneficiary')results.append(beneficiaryKey(s))
     const singleRecord=!!directoryKinds[type]||type==='donor'||type==='beneficiary'
     const canEdit=profile&&singleRecord
     const showActions=canEdit||(singleRecord&&index[type].some(hasNotes))
@@ -583,7 +689,10 @@ export function mountWorkspace(root,org,back){
       return
     }
     const wrap=el('div','grid-scroll'),grid=el('table','records-grid'),tr=el('tr')
-    wrap.onscroll=hint.hide
+    function checkOverlap(){
+      if(showActions)wrap.classList.toggle('actions-overlap',wrap.scrollWidth-wrap.clientWidth-wrap.scrollLeft>1)
+    }
+    wrap.onscroll=()=>{hint.hide();checkOverlap()}
     grid.setAttribute('aria-label',views[type][0])
     wrap.tabIndex=0
     if(canSelect)tr.append(el('th','city-select',group))
@@ -591,7 +700,9 @@ export function mountWorkspace(root,org,back){
       const place=s.sort.findIndex(([f])=>f===key)
       const dir=place>=0?s.sort[place][1]:0
       const suffix=dir?(dir===1?' ↑':' ↓')+(place>0?place+1:''):''
-      const sort=btn(heading(type,key)+suffix,'',event=>{
+      const title=type==='beneficiary'&&key==='age'&&!s.program&&index.beneficiary.some(r=>r.program==='family')?
+        'Age / household':heading(type,key)
+      const sort=btn(title+suffix,'',event=>{
         const pair=[key,dir===1?-1:1]
         s.sort=event.shiftKey?[...s.sort.filter(([k])=>k!==key),pair].slice(-4):[pair]
         s.page=0
@@ -631,15 +742,23 @@ export function mountWorkspace(root,org,back){
           if(note)cell.append(el('div','with-note',label,note))
           else cell.append(label)
           if(key==='name'&&type==='donor'&&r.company&&r.company!==r.name)cell.append(el('small','',r.company))
+        }else if(key==='household'||(key==='age'&&r.program==='family')){
+          const [adults,children]=householdText(r)
+          cell.className='household-value'
+          cell.append(el('span','',adults),el('small','',children))
         }else if(key==='age'&&r.limit){
           const historical=r.expiry==='expired'&&!r.contractSponsored
-          const band=historical?'history':r.ageBand||'normal'
+          const band='age-'+(r.ageBand||'normal')+(historical?' age-history':'')
           cell.className='age-value'
-          cell.append(hint.value(String(value??'—'),'age-'+band,ageDetail(r,today)))
+          cell.append(hint.value(String(value??'—'),'age-square '+band,ageDetail(r,today)))
         }else if(type==='beneficiary'&&key==='end'){
           const band=r.expiry==='expired'&&!r.contractSponsored?'history':r.expiry
+          const [title,period]=contractDisplay(r)
+          const contract=hint.value(title,'contract-value expiry-'+band,expiryDetail(r))
+          contract.replaceChildren(el('span','contract-label',title))
+          if(period)contract.append(el('small','',period))
           cell.className='nowrap expiry-value'
-          cell.append(hint.value(band==='missing'?'Missing':date(value),'expiry-'+band,expiryDetail(r)))
+          cell.append(contract)
         }else if(key==='linked'){
           if(r.linked){
             const link=btn(count(r.linked),'dir-linked',()=>showLinked(type,r.id))
@@ -665,12 +784,13 @@ export function mountWorkspace(root,org,back){
         }else if(key==='status'){
           const history=type==='beneficiary'&&r.expiry==='expired'&&value==='No current sponsor'
           const color=history?'':['Active','Paid','Sponsored','Pledge payment'].includes(value)?'mint':['Partial','Upcoming'].includes(value)?'amber':['Unpaid','No current sponsor'].includes(value)?'rust':''
-          cell.append(el('span','pill '+color,value))
+          const pill=el('span','pill '+color,value)
+          if(value==='Sponsored elsewhere')pill.title='A different contract for this beneficiary has a current sponsor.'
+          cell.append(pill)
         }else if(amounts.has(key)){
           cell.className='numeric'+(key==='due'&&value?' warn':'')
           cell.textContent=money(value)
-        }else if(key==='age'&&r.program==='family')cell.textContent=[r.adults??'?',r.children??'?'].join(' + ')+' family'
-        else if(key==='program')cell.textContent=labels[value]||'—'
+        }else if(key==='program')cell.textContent=labels[value]||'—'
         else if(dates.has(key)){cell.className='nowrap';cell.textContent=date(value)}
         else cell.textContent=value??'—'
         tr.append(cell)
@@ -688,17 +808,24 @@ export function mountWorkspace(root,org,back){
       body.append(tr)
     }
     grid.append(body);wrap.append(grid)
-    if(rows.length<=25){results.append(wrap);return}
+    results.append(wrap)
+    if(showActions&&typeof ResizeObserver!=='undefined'){
+      actionObserver=new ResizeObserver(checkOverlap)
+      actionObserver.observe(wrap)
+      actionObserver.observe(grid)
+    }
+    checkOverlap()
+    if(rows.length<=25)return
     const next=btn('Next →','small',()=>{s.page++;draw()})
     const prev=btn('← Previous','small',()=>{s.page--;draw()})
     next.disabled=s.page+1>=pages;prev.disabled=!s.page
     const size=select('',[25,50,100].map(n=>[String(n),n+' per page']),String(s.limit),value=>{s.limit=Number(value);s.page=0;draw()})
     size.setAttribute('aria-label','Rows per page')
-    results.append(wrap,el('div','record-pager',el('span','',count(first+1)+'–'+count(Math.min(first+s.limit,rows.length))+' of '+count(rows.length)),
+    results.append(el('div','record-pager',el('span','',count(first+1)+'–'+count(Math.min(first+s.limit,rows.length))+' of '+count(rows.length)),
       size,prev,el('span','','Page '+count(s.page+1)+' of '+count(pages)),next))
   }
   load()
-  const stop=()=>{hint.hide();stopped=true;generation++;data=index=null;root.replaceChildren()}
+  const stop=()=>{hint.hide();actionObserver?.disconnect();stopped=true;generation++;data=index=null;root.replaceChildren()}
   stop.showDirectory=()=>go('city',{})
   return stop
 }

@@ -64,7 +64,8 @@
 .record-tools{padding:14px 17px}
 .ws-tool-row .filter-row{flex:1 1 590px}
 .record-tools select,.renew-controls select{max-width:min(245px,100%);padding-inline:10px 5px;color:#3f575a;font-weight:550}
-.beneficiary-filters select{field-sizing:content}
+.record-tools .beneficiary-filters select{field-sizing:content;max-width:min(265px,100%);text-overflow:ellipsis}
+.record-tools .beneficiary-filters .contract-filter:has(option:checked:is([value=current],[value=next])){max-width:100%}
 .beneficiary-filters select:has(option:checked:not([value=""])){border-color:#a6d8c3;background-color:var(--mint);color:var(--green)}
 .ws-search,.ac-search{position:relative;flex:1 1 210px;max-width:440px;min-width:0}
 .ws-search svg,.ac-search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#637b7d;pointer-events:none}
@@ -81,6 +82,18 @@
 .filtered-summary .live-count{margin-right:auto;font-weight:620}
 .ws-sr,.compact-summary{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;padding:0}
 .record-footnote{padding:7px 20px 10px;font-size:.8rem;color:var(--muted);background:#f7f9fa}
+.beneficiary-key{
+  padding:7px 19px;border-top:1px solid #edf1f1;border-bottom:1px solid #e7eded;
+  color:#506568;background:#fbfcfc;font-size:.765rem;line-height:1.4;font-variant-numeric:tabular-nums
+}
+.key-content,.key-limits,.key-periods,.key-group,.key-period,.key-entry{display:flex;align-items:center;flex-wrap:wrap;gap:6px 18px}
+.key-content{justify-content:space-between}
+.key-group{column-gap:10px}
+.key-group strong,.key-period strong{font-weight:720;color:#30494b}
+.key-period,.key-entry{gap:6px}
+.key-entry{white-space:nowrap}
+.selected-period,.selected-period strong{color:var(--green);font-weight:720}
+.beneficiary-key .key-toggle{display:none}
 .grid-scroll{overflow:auto;max-height:70vh;scrollbar-color:#bccccc #f5f8f8;scrollbar-width:thin}
 .grid-scroll:focus-visible{outline-offset:-3px}
 .records-grid{border-collapse:separate;border-spacing:0;width:100%;font-size:.86rem;text-align:left;line-height:1.42;font-variant-numeric:tabular-nums}
@@ -137,20 +150,36 @@ dialog.record-note{padding:0;width:min(94vw,560px)}
 .record-note p{white-space:pre-wrap;overflow-wrap:anywhere;max-height:60dvh;overflow:auto;
   color:#2a4043;padding:18px 22px 24px;line-height:1.65}
 
-/* Keep the numbers and dates aligned across all warning levels. */
-.records-grid td:is(.age-value,.expiry-value){padding-block:6px;white-space:nowrap}
-.records-grid button.register-value,.records-grid button.register-value:hover:enabled{
-  background:var(--wash,transparent);color:var(--tone,inherit);font-weight:var(--weight,inherit);
-  min-height:27px;border-radius:7px;padding:3px 7px;margin-left:-7px;font-variant-numeric:tabular-nums
+/* Use the same numbered squares in the key and the register. */
+.records-grid td.age-value{padding-block:6px;white-space:nowrap}
+.beneficiary-key .age-square,.records-grid button.age-square,.records-grid button.age-square:hover:enabled{
+  display:inline-grid;place-items:center;min-width:32px;min-height:27px;border-radius:7px;padding:3px 5px;
+  background:var(--wash,transparent);color:var(--tone,inherit);font-weight:var(--weight,inherit);font-variant-numeric:tabular-nums
 }
-.records-grid button.register-value:is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:3px}
-.age-value .register-value{min-width:32px}
+.records-grid button.age-square{margin-left:-6px}
+.beneficiary-key .age-square{min-height:24px;min-width:29px;padding:2px 4px}
+.records-grid button.age-square:is(:hover,:focus-visible),.contract-value:is(:hover,:focus-visible) .contract-label{text-decoration:underline;text-underline-offset:3px}
 .age-approaching,.expiry-next{--tone:#84500b;--wash:#fff3d9;--weight:650}
-.expiry-current{--tone:#713e04;--wash:#ffe4ab;--weight:700;box-shadow:inset 3px 0 #d88413}
+.expiry-current{--tone:#713e04;--wash:#ffe4ab;--weight:700}
+.expiry-current .contract-label{box-shadow:inset 3px 0 #d88413}
 .expiry-year{--tone:#255890;--wash:#eaf3ff;--weight:600}
 .age-reached,.expiry-expired{--tone:#a22f27;--wash:#ffe9e6;--weight:700}
-.age-history,.expiry-history,.expiry-missing,.expiry-open{--tone:#68757b}
-.expiry-history,.expiry-missing{font-style:italic}
+.age-history,.expiry-history,.expiry-missing{--tone:#627278}
+.age-history.age-approaching{--tone:#80602d;--wash:#fcf6e9}
+.age-history.age-reached{--tone:#944740;--wash:#fdf1ef}
+.records-grid td:is(.expiry-value,.household-value){padding-block:4px;line-height:1.3}
+.records-grid button.contract-value,.records-grid button.contract-value:hover:enabled{
+  display:inline-flex;flex-direction:column;align-items:flex-start;gap:1px;
+  color:var(--tone,#314b4d);font-weight:var(--weight,620);line-height:1.3;vertical-align:middle;
+  font-size:.8rem;font-variant-numeric:tabular-nums
+}
+.contract-label{background:var(--wash,transparent);border-radius:6px;padding:2px 7px;margin-left:-7px}
+.expiry-missing .contract-label{font-style:italic;font-weight:500}
+.records-grid .contract-value small,.records-grid .household-value small{
+  margin:0;font-size:.755rem;line-height:1.35;color:#5c6e73;font-weight:500
+}
+.records-grid .expiry-history small{font-style:italic}
+.household-value{white-space:nowrap}
 .register-hint{
   position:fixed;inset:auto;margin:0;pointer-events:none;width:max-content;max-width:min(310px,100vw - 16px);
   background:#153d38;color:white;border:none;border-radius:10px;box-shadow:0 5px 20px #102d2830;
@@ -168,11 +197,12 @@ dialog.record-note{padding:0;width:min(94vw,560px)}
 .city-none{background:none;border:1px dashed #b2cdc3}
 .cities-preview:hover>span,.rf-sheet button.city-tag:hover:enabled,.ac-chip:hover:enabled{color:var(--green);background:#e3f2ed;border-color:#c5e2d8}
 .records-grid :is(th,td).cell-action{
-  --size:34px;position:sticky;right:0;z-index:1;box-shadow:-7px 0 10px -9px #122f3236;
+  --size:34px;position:sticky;right:0;z-index:1;
   width:94px;min-width:94px;padding:6px 12px 6px 6px;text-align:right;white-space:nowrap
 }
 .records-grid :is(th,td).cell-action.notes-only{width:54px;min-width:54px}
 .records-grid th.cell-action{z-index:2}
+.actions-overlap .records-grid .cell-action:before{content:"";position:absolute;inset:0 auto 0 0;width:1px;background:#e4ebeb}
 .records-grid td.cell-action{background:#fff}
 .records-grid tr:is(:hover,:focus-within) td.cell-action{background:#f7faf9}
 .records-grid tr:has(.ac-check:checked) td.cell-action{background:#edf9f3}
@@ -269,6 +299,18 @@ dialog.city-modal{width:min(94vw,560px);max-width:100vw;max-height:96dvh;overflo
   .records-grid :is(th,td).cell-action{padding-inline:6px;--size:36px;width:88px;min-width:88px}
 }
 @media(max-width:780px){
+  .beneficiary-key{padding:6px 14px}
+  .beneficiary-key .key-toggle{
+    display:flex;align-items:center;justify-content:space-between;min-height:32px;width:100%;
+    padding:0 2px;border:none;background:transparent;color:#365655;font-size:.8rem;font-weight:670
+  }
+  .key-toggle:after{content:"";height:6px;width:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-right:4px}
+  .key-toggle[aria-expanded=true]:after{transform:rotate(225deg)}
+  .key-toggle[aria-expanded=false]+.key-content{display:none}
+  .key-content{padding:6px 0 9px;gap:10px}
+  .key-limits,.key-periods{width:100%;gap:7px 16px}
+  .key-group,.key-period{column-gap:7px}
+  .key-group strong{min-width:50px}
   .record-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
   .record-metrics .metric{padding:13px 14px}
   .filter-row{gap:8px}
@@ -311,6 +353,8 @@ dialog.city-modal{width:min(94vw,560px);max-width:100vw;max-height:96dvh;overflo
   .data-panel{border-radius:13px}
   .record-tools,.record-pager,.filtered-summary,.selected-bar{padding:12px}
   .beneficiary-filters select:has(option:checked:not([value=""])){flex:1 1 auto}
+  .record-tools .beneficiary-filters select{max-width:100%;flex:1 1 145px;min-width:0}
+  .record-tools .beneficiary-filters select:has(option:checked:not([value=""])){flex-basis:auto}
   .records-grid{font-size:.83rem}
   .records-grid td,.records-grid th{padding-inline:8px}
   .dates-filter input{width:135px}
