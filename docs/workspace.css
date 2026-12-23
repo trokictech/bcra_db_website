@@ -1,0 +1,120 @@
+#settings{width:42px;height:42px;color:white;border-color:#ffffff47;background:transparent;padding:0}
+#settings:hover{border-color:#ffffff9c;background:#ffffff16}
+#settings svg{width:21px;height:21px}
+.setting-list{margin-top:22px;display:grid;gap:9px}
+.setting-list button{justify-content:flex-start;gap:15px;padding:14px 16px}
+.inside-org .frame{width:min(94%,1540px)}
+.inside-org .bar{padding-block:15px}
+.inside-org .shell{padding-block:25px 50px}
+.workspace-head,.ws-buttons,.ws-tool-row,.filter-row,.record-pager,.filtered-summary,.renew-controls{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.workspace-head,.ws-tool-row{justify-content:space-between;gap:16px}
+.workspace-head{align-items:flex-end;margin-bottom:24px}
+.workspace-head .back{color:var(--muted);margin:0 0 9px;padding:2px 0;background:transparent;border:none;font-size:.86rem}
+.workspace-head .back:hover,.clear-filters:hover{text-decoration:underline}
+.workspace .workspace-head h1{font-size:clamp(1.78rem,3.4vw,2.65rem)}
+.currency{color:var(--muted);letter-spacing:.05em;font-weight:600;margin-right:4px;font-size:.82rem}
+.ws-message{margin-bottom:16px}
+.record-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:22px}
+.record-metrics .metric{color:var(--pine);display:grid;justify-content:stretch;text-align:left;padding:19px clamp(15px,1.5vw,25px);gap:8px;border-radius:15px;border-color:#dce2d9;box-shadow:0 2px 4px #264a3605}
+.metric span,.metric small{color:var(--muted);font-size:.87rem;line-height:1.35}
+.metric strong{font-variant-numeric:tabular-nums;font-size:clamp(1.25rem,2.1vw,2.06rem);font-weight:600;letter-spacing:-.04em;overflow-wrap:anywhere}
+.metric small{font-size:.8rem;font-weight:400}
+.metric:nth-child(3){background:#e7f2e9;border-color:#c8e0ce}
+.metric:last-child strong,.records-grid .warn{color:#94531d}
+.data-panel{min-width:0;background:var(--paper);border:1px solid #dce2d9;box-shadow:0 3px 8px #1c483206;border-radius:16px;overflow:hidden}
+.record-nav{display:flex;align-items:stretch;padding-inline:20px;overflow-x:auto;border-bottom:1px solid #dde3da;gap:clamp(12px,2vw,30px)}
+.record-nav button{padding:18px 2px 15px;white-space:nowrap;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--muted);font-size:.96rem}
+.record-nav button[aria-pressed=true]{color:var(--green);border-color:var(--green)}
+.record-nav button:hover:enabled{background:transparent;color:var(--green)}
+.record-tools{padding:18px 20px 16px}
+.ws-tool-row .filter-row{flex:1 1 590px}
+.record-tools :is(select,button,input),.record-pager select,.renew-controls select{padding:0 11px;font-size:.86rem;height:39px;width:auto;border-radius:8px;max-width:100%}
+.record-tools select,.renew-controls select{max-width:min(260px,100%);padding-right:5px}
+.record-tools .record-search{flex:1 1 226px;min-width:min(210px,100%);max-width:490px;padding-inline:13px}
+.record-search::placeholder{color:#6b7a71}
+.record-tools button.primary{padding:0 17px}
+.record-tools .chip{border-radius:20px}
+.record-tools .chip[aria-pressed=true]{background:var(--mint);border-color:#89ad99}
+.dates-filter{margin-top:11px;color:#526960;font-size:.83rem}
+.dates-filter :is(select,input,button){height:34px;font-size:.82rem}
+.dates-filter input{width:144px}
+.dates-filter .clear-filters{color:var(--green);border:0;margin-left:auto}
+.filtered-summary{padding:11px 20px;font-size:.84rem;color:#566c62;border-top:1px solid #e5e8df;gap:6px 22px;background:#f8f9f5}
+.filtered-summary b{color:var(--pine);font-weight:600;padding-left:4px;font-variant-numeric:tabular-nums}
+.filtered-summary .live-count{margin-right:auto;font-weight:600}
+.record-footnote{padding:8px 20px;font-size:.82rem;background:#f8f9f5}
+.grid-scroll{overflow:auto;max-height:68vh;scrollbar-color:#a9bcb0 #f3f4ef}
+.grid-scroll:focus-visible{outline-offset:-3px}
+.records-grid{border-collapse:separate;border-spacing:0;width:100%;font-size:.865rem;text-align:left;line-height:1.36;font-variant-numeric:tabular-nums}
+.records-grid th,.records-grid td{padding:13px 12px;border-bottom:1px solid #e6eae2;vertical-align:middle;max-width:265px;overflow-wrap:anywhere}
+.records-grid th{position:sticky;top:0;z-index:1;background:#edf1ea;white-space:nowrap;font-size:.81rem;font-weight:600;color:#445f54;padding-block:10px}
+.records-grid th:first-child,.records-grid td:first-child{padding-left:20px}
+.records-grid :is(th,td):last-child{padding-right:20px}
+.records-grid button{background:transparent;color:inherit;border:0;padding:0;border-radius:3px;font-size:inherit;text-align:left}
+.records-grid .record-link{color:var(--green);line-height:1.35;min-width:102px;overflow-wrap:anywhere}
+.records-grid button:hover:enabled{background:transparent;text-decoration:underline}
+.records-grid small{display:block;color:var(--muted);margin-top:3px;font-size:.78rem}
+.record-table tbody tr{cursor:pointer}
+.records-grid tbody tr:hover,.records-grid tbody tr:focus-within{background:#f1f6f0}
+.records-grid .numeric{text-align:right;white-space:nowrap}
+.records-grid .nowrap{white-space:nowrap}
+.records-grid .pill{display:inline-block;font-weight:600;font-size:.77rem;white-space:nowrap;padding:4px 9px;border-radius:7px;background:#f1f1ec;color:#56645d}
+.records-grid .mint{color:#1d654d;background:#e3f2e8}
+.records-grid .amber{color:#785111;background:#faf0d7}
+.records-grid .rust{color:#914538;background:#f9ebe5}
+.record-empty{text-align:center;padding:55px 16px}
+.record-empty p{margin:10px auto;max-width:50ch}
+.record-empty button{margin:10px 4px 0}
+.record-pager{font-size:.84rem;color:#50665d;padding:14px 20px}
+.record-pager>span:first-child{margin-right:auto}
+.record-pager select{height:34px;margin-right:9px}
+.record-pager button:disabled{cursor:default;opacity:.5}
+dialog.renewals{width:min(96vw,1080px);padding:24px}
+.renewals .grid-scroll{max-height:48vh}
+.renewals input[type=checkbox]{width:18px;height:18px;accent-color:var(--green);vertical-align:middle}
+.renew-controls{margin-block:16px}
+.renewals p,.history-dialog p{margin-top:10px}
+.history-dialog input[type=file]{padding:10px}
+.history-dialog .summary-list{font-variant-numeric:tabular-nums}
+@media(max-width:1000px){
+  .record-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .metric strong{font-size:1.55rem}
+  .record-metrics .metric{padding:14px 18px;gap:4px}
+  .record-tools .record-search{max-width:100%}
+  .ws-tool-row{gap:10px}
+}
+@media(max-width:740px){
+  .inside-org .shell{padding-top:16px}
+  .inside-org .bar{padding-block:12px}
+  .workspace-head{align-items:center;gap:10px;margin-bottom:14px}
+  .workspace-head>div:first-child{flex:1 1 260px}
+  .workspace-head .back{margin-bottom:6px}
+  .workspace-head .currency{display:none}
+  .record-metrics{gap:8px;margin-bottom:15px}
+  .record-metrics .metric{gap:5px;padding:12px;border-radius:12px}
+  .metric span,.metric small{font-size:.74rem}
+  .metric strong{font-size:clamp(1rem,4.3vw,1.5rem)}
+  .record-nav{padding-inline:12px;gap:16px}
+  .record-nav button{font-size:.88rem;padding-block:14px 12px}
+  .filter-row,.ws-buttons{gap:6px}
+  .record-tools,.record-pager,.filtered-summary,.record-footnote{padding:12px}
+  .record-tools .record-search{flex-basis:100%;font-size:1rem}
+  .record-tools select{flex:1 1 auto}
+  .record-tools .ws-buttons{width:100%}
+  .ws-tool-row .ws-buttons button{flex:auto;padding-inline:8px}
+  .dates-filter input{min-width:122px;width:44%;padding:0 5px}
+  .dates-filter>span:first-child{flex-basis:100%}
+  .record-pager{justify-content:space-between;gap:8px}
+  .record-pager>span:first-child{flex-basis:50%}
+  .record-pager select{margin:0}
+  .record-pager button{padding-inline:9px}
+  .filtered-summary{gap:3px 13px;font-size:.79rem}
+  .filtered-summary .live-count{flex-basis:100%}
+  .records-grid{font-size:.83rem}
+  .records-grid td,.records-grid th{padding:10px}
+  .records-grid :is(th,td):first-child{padding-left:12px;position:sticky;left:0;z-index:1;border-right:1px solid #e6eae2;max-width:138px}
+  .records-grid td:first-child{background:var(--paper)}
+  .records-grid th:first-child{z-index:2}
+  .records-grid .record-link{min-width:90px}
+}
+@media(max-width:560px){.inside-org .bar{padding-bottom:46px}}

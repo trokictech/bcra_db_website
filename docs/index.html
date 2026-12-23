@@ -10,8 +10,10 @@
   <meta name="theme-color" content="#103e36">
   <title>BCRA Donation Manager</title>
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css?v=invite1">
-  <script type="module" src="./ui.js?v=invite1"></script>
+  <link rel="stylesheet" href="./style.css?v=records1">
+  <link rel="stylesheet" href="./workspace.css?v=records1">
+  <link rel="stylesheet" href="./record-forms.css?v=records1">
+  <script type="module" src="./ui.js?v=records1"></script>
 </head>
 <body>
   <main id="access">
@@ -51,7 +53,7 @@
     <header>
       <div class="bar frame">
         <div class="brand"><img src="./mark.svg" width="53" height="32" alt="">BCRA<span>Donation Manager</span></div>
-        <div class="account"><span id="identity"></span><button id="exit"><span data-icon="exit"></span>Sign out</button></div>
+        <div class="account"><span id="identity"></span><button id="settings" hidden type="button" title="Organization settings" aria-label="Organization settings" data-icon="settings"></button><button id="exit"><span data-icon="exit"></span>Sign out</button></div>
       </div>
     </header>
     <main class="frame shell">

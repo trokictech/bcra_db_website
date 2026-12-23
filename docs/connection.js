@@ -11,6 +11,7 @@ function describe(status, error) {
   if (error.error_code === 'over_email_send_rate_limit') return 'Please wait before requesting another verification link.'
   if (error.error_code === 'email_address_not_authorized') return 'Verification email is unavailable for this address. Contact your site owner.'
   if (status === 429) return 'Too many attempts. Wait a few minutes and try again.'
+  if (error.code === 'PT400' && typeof error.message==='string') return error.message
   if (error.code === 'PT409') return 'This information changed. Reload and review it before trying again.'
   if (error.code === 'PT422') return 'This organization already has an admin or a pending admin invitation. Reopen People to review it.'
   if (error.code === '23505') return 'An organization with that name already exists. Check archived organizations, too.'
@@ -30,7 +31,7 @@ async function post(path, body, token, method='POST') {
       method, headers: {apikey: publishable, 'Content-Type': 'application/json',
         ...(token ? {Authorization: 'Bearer ' + token} : {})},
       cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
-      body: JSON.stringify(body), signal: AbortSignal.timeout(20000)
+      body: JSON.stringify(body), signal: AbortSignal.timeout(path.endsWith('/dm_import_legacy') ? 90000 : 20000)
     })
   } catch {
     throw Error('Could not reach the server. Check your connection and refresh to verify any changes.')
@@ -66,6 +67,15 @@ async function authenticated(path, body) {
 }
 export async function call(action, params = {}) {
   return authenticated('/rest/v1/rpc/dm_request', {p_action:action, p_payload:params})
+}
+export async function records(action,params) {
+  return authenticated('/rest/v1/rpc/dm_records', {p_action:action, p_payload:params})
+}
+export async function reviewLegacy(org_id) {
+  return authenticated('/rest/v1/rpc/dm_legacy_review',{p_org_id:org_id})
+}
+export async function importLegacy(org_id,data,dryRun=true) {
+  return authenticated('/rest/v1/rpc/dm_import_legacy',{p_org_id:org_id,p_data:data,p_dry_run:dryRun})
 }
 export async function sendInvite(org_id,email,role) {
   return authenticated('/functions/v1/bcra-invite', {org_id,email,role,confirm:true})

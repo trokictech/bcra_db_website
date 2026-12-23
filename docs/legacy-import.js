@@ -84,7 +84,7 @@ function count(obj,key,n=1) {
 
 export function convertLegacy(files,uuid=()=>crypto.randomUUID()) {
   const input=Object.fromEntries(sources.map(name=>[name,readCollection(files,name)]))
-  const output={donors:[],beneficiaries:[],enrollments:[],sponsorships:[],pledges:[],donations:[],donation_allocations:[]}
+  const output={donors:[],beneficiaries:[],enrollments:[],sponsorships:[],pledges:[],donations:[],donation_allocations:[],legacy_review:[]}
   const stats=Object.fromEntries(Object.values(programs).map(name=>[name,{}]))
   const source=Object.fromEntries(sources.map(name=>[name,input[name].size]))
   const issues={}, review={}, lines={pledges:0,copledges:0,with_payment_date:0}, totals={source_paid_minor:0,source_pledged_minor:0,paid_minor:0,pledged_minor:0}
@@ -134,7 +134,7 @@ export function convertLegacy(files,uuid=()=>crypto.randomUUID()) {
       }
       const beneficiary_id=nextId()
       output.beneficiaries.push({
-        id:beneficiary_id,display_name:name,kind:family?'family':'person',dob,
+        id:beneficiary_id,legacy_id:key,legacy_program:program,display_name:name,kind:family?'family':'person',dob,
         adults:familyCount(row.adults),children:familyCount(row.children),
         phone:text(row.phone),email:text(row.email),address:text(row.address),city:text(city?.name),
         manager:display(manager),local_organization:text(local?.name)
@@ -157,7 +157,7 @@ export function convertLegacy(files,uuid=()=>crypto.randomUUID()) {
       const periods=new Map()
       for (const kind of ['pledges','copledges']) {
         if (row[kind]!=null && !Array.isArray(row[kind])) throw Error('Invalid pledge list in '+table+'.db')
-        for (const item of row[kind] || []) {
+        for (const [source_index,item] of (row[kind] || []).entries()) {
           count(lines,kind)
           if (!item || ['spon','made','start','end','price','paid'].every(field=>item[field]==null)) {
             count(issues,'empty_pledge_placeholder')
@@ -187,7 +187,7 @@ export function convertLegacy(files,uuid=()=>crypto.randomUUID()) {
             period.invalid=true
           }
           if (item.made!=null && !made) count(issues,'invalid_commitment_date_omitted')
-          period.items.push({kind,donor,made,paid,amount,transid:text(item.transid)})
+          period.items.push({kind,source_index,donor,made,paid,amount,transid:text(item.transid)})
         }
       }
       for (const {first,last,items,invalid} of periods.values()) {
@@ -197,6 +197,15 @@ export function convertLegacy(files,uuid=()=>crypto.randomUUID()) {
         if (ambiguous) count(issues,'ambiguous_or_orphaned_coverage')
         if (duplicate) count(issues,'ambiguous_enrollment_or_duplicate_sponsor')
         if (ambiguous || duplicate || invalid) {
+          for (const item of items) {
+            if(!item.donor || !enrollment_id || !item.amount) continue
+            output.legacy_review.push({
+              id:nextId(),beneficiary_id,enrollment_id,donor_id:item.donor,
+              role:item.kind==='pledges'?'primary':'secondary',start_on:first,end_on:last,
+              made_on:item.made,paid_on:item.paid,amount_minor:item.amount,legacy_transid:item.transid,
+              reason:invalid?'invalid':duplicate?'duplicate':'coverage',source_index:item.source_index
+            })
+          }
           count(lines,'withheld_pledge_lines',items.length)
           withheld++
           continue

@@ -1,0 +1,105 @@
+/* Scoped drawer styles keep the organization list and login independent. */
+dialog.rf-sheet{
+  position:fixed;inset:0 0 0 auto;width:min(100vw,610px);height:100%;height:100dvh;
+  max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;
+  background:var(--paper);box-shadow:-18px 0 64px #06231d26;overflow:hidden;overscroll-behavior:contain;
+  --rf-pad:clamp(18px,4vw,32px);font-variant-numeric:tabular-nums
+}
+dialog.rf-sheet::backdrop{background:#0b302b66;backdrop-filter:blur(2px)}
+.rf-shell{height:100%;display:flex;flex-direction:column;min-height:0}
+.rf-head,.rf-between,.rf-actions,.rf-row-actions,.rf-split-size,.rf-type,.rf-total-wrap,.rf-chips{display:flex;align-items:center;gap:10px}
+.rf-head,.rf-between{justify-content:space-between}
+.rf-head{padding:26px var(--rf-pad) 21px;border-bottom:1px solid #dfe6dc;align-items:flex-start}
+.rf-head-content,.rf-field,.rf-pair>*,.rf-row-label,.rf-metrics>div{min-width:0}
+.rf-type{font-size:.74rem;font-weight:650;text-transform:uppercase;letter-spacing:.075em;color:var(--green);overflow-wrap:anywhere}
+.rf-type svg{width:18px;height:18px}
+.rf-head h2{font-size:clamp(1.75rem,4vw,2.15rem);margin-top:8px;line-height:1.14}
+.rf-head h2:focus{outline:none}
+.rf-head button.rf-close{height:36px;width:36px;flex:none;border:1px solid var(--border);border-radius:50%}
+.rf-head .rf-close:hover{background:var(--mint)}
+.rf-body,.rf-review{flex:auto;min-height:0;padding:0 var(--rf-pad) 26px;overflow:auto;overscroll-behavior:contain;scroll-padding-block:18px}
+.rf-bottom{border-top:1px solid #e2e6de;padding:16px var(--rf-pad) max(16px,env(safe-area-inset-bottom));background:var(--paper)}
+.rf-feedback:empty,.rf-advice:empty,.rf-hint:empty,.rf-note:empty,.rf-chips:empty{display:none}
+.rf-feedback:not(:empty){font-size:.88rem;line-height:1.5;color:var(--red);background:#ffefea;border-radius:9px;padding:10px 14px;margin-bottom:12px;overflow-wrap:anywhere}
+.rf-actions{justify-content:flex-end;flex-wrap:wrap}
+.rf-actions button{min-height:42px}
+.rf-between,.rf-row-actions,.rf-chips{flex-wrap:wrap}
+.rf-row-actions{margin-top:14px}
+.rf-block{padding-top:22px}
+.rf-block+.rf-block{margin-top:22px;border-top:1px solid #e2e7df}
+.rf-block .rf-block{padding:14px 0 0}
+.rf-block h3{font-family:inherit;font-size:1.02rem;line-height:1.35;font-weight:650}
+.rf-block .rf-block h3{font-size:.88rem;color:var(--muted)}
+.rf-empty,.rf-note,.rf-hint{font-size:.84rem;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}
+.rf-empty,.rf-note{margin-top:10px}
+.rf-caution,.rf-info{font-size:.87rem;line-height:1.5;margin-top:16px;padding:13px 15px;border-radius:10px;background:#fcf1d9;color:#7b5017}
+.rf-info{color:var(--pine);background:var(--mint)}
+.rf-facts{margin:12px 0 0;display:grid;gap:10px}
+.rf-facts>div{display:grid;align-items:baseline;grid-template-columns:minmax(100px,33%) 1fr;gap:10px;font-size:.9rem}
+.rf-facts dd{text-align:left;font-weight:500;white-space:pre-wrap;overflow-wrap:anywhere}
+.rf-facts dt{overflow-wrap:anywhere}
+.rf-metrics{display:flex;flex-wrap:wrap;background:#e8f2eb;color:var(--pine);border-radius:12px;gap:14px;margin-top:22px;padding:17px}
+.rf-metrics>div{flex:auto;display:grid;gap:6px}
+.rf-metrics span,.rf-total-wrap span{font-size:.8rem;font-weight:500;color:#426259}
+.rf-metrics strong,.rf-total{letter-spacing:-.02em;font-size:clamp(1rem,2.7vw,1.19rem);font-weight:650;overflow-wrap:anywhere}
+.rf-row{width:100%;display:flex;gap:10px;align-items:center;justify-content:flex-start;padding:14px 0;min-height:54px;background:transparent;border:none;border-bottom:1px solid #e9eae2;border-radius:0;text-align:left;font-size:.91rem}
+button.rf-row:hover:enabled{background:#f2f7f2;border-color:var(--border)}
+.rf-row-label{display:grid;gap:5px;flex:auto;overflow-wrap:anywhere}
+.rf-row-label strong{font-weight:600}
+.rf-row-label small{font-size:.81rem;font-weight:400;line-height:1.45;color:var(--muted)}
+.rf-row-value{font-weight:600;color:var(--green);overflow-wrap:anywhere;max-width:42%;text-align:right}
+.rf-row svg{width:16px;height:16px;color:var(--muted)}
+button.rf-more{margin-top:12px}
+.rf-pair{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.rf-field{margin-top:15px}
+.rf-field label{margin:0 0 7px;font-size:.86rem;line-height:1.3}
+.rf-required{color:#966116}
+.rf-field input,.rf-field select,.rf-field textarea{
+  display:block;background:white;border:1px solid #cfdad2;color:var(--ink);
+  width:100%;height:44px;border-radius:9px;padding:0 12px;font:inherit;font-size:.96rem;min-width:0
+}
+.rf-field input:focus,.rf-field select:focus,.rf-field textarea:focus{outline:none;box-shadow:0 0 0 3px #15604f1c;border-color:var(--green)}
+.rf-field input:disabled,.rf-field select:disabled{background:#f3f4ef;color:#47655a;opacity:1}
+.rf-field textarea{padding:10px 12px;height:auto;resize:vertical;min-height:80px}
+.rf-field select{text-overflow:ellipsis;padding-right:26px}
+.rf-hint{display:block;margin-top:6px;font-size:.79rem}
+.rf-chips{gap:6px;margin-top:10px}
+button.rf-chip{font-size:.78rem;color:var(--green);font-weight:500;background:#edf5ed;border:1px solid transparent;border-radius:8px;padding:6px 9px}
+.rf-combo{position:relative}
+.rf-combo>svg{position:absolute;left:13px;top:13px;pointer-events:none;color:#588077}
+.rf-combo input{padding-left:42px}
+.rf-options{
+  position:absolute;left:0;right:0;top:calc(100% + 5px);z-index:2;
+  background:white;border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 25px #103e3621;
+  max-height:min(245px,36dvh);overflow:auto;overscroll-behavior:contain
+}
+.rf-up{top:auto;bottom:calc(100% + 5px)}
+.rf-option,.rf-option-empty{display:grid;gap:3px;padding:11px 14px;font-size:.9rem;overflow-wrap:anywhere}
+.rf-option{cursor:pointer}
+.rf-option:hover,.rf-option[aria-selected=true]{background:var(--mint)}
+.rf-option small{font-size:.8rem;color:var(--muted)}
+.rf-split{border:1px solid #dce5dc;border-radius:11px;margin:15px 0;padding:0 16px 16px;background:#f7faf6}
+.rf-split-size{align-items:flex-end}
+.rf-split-size .rf-field{flex:auto}
+.rf-split-size button{margin-bottom:3px}
+.rf-question h3{margin-bottom:10px}
+.rf-question .rf-actions{margin-top:20px}
+@media(max-width:560px){
+  .rf-actions button{flex:auto;padding-inline:10px;font-size:.86rem}
+  .rf-head{padding-block:18px 15px}
+  .rf-head h2{font-size:1.72rem}
+  .rf-field input,.rf-field textarea,.rf-field select{font-size:1rem}
+  .rf-metrics{gap:12px;padding:14px}
+  .rf-row{gap:7px}
+  .rf-pair{gap:10px}
+  .rf-body,.rf-review{padding-bottom:24px}
+}
+@media(max-width:430px){
+  .rf-pair{grid-template-columns:minmax(0,1fr);gap:0}
+  .rf-facts>div{grid-template-columns:minmax(90px,36%) 1fr}
+  .rf-metrics>div{flex:1 1 95px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .rf-sheet[open]{animation:rf-slide .2s ease-out}
+  @keyframes rf-slide{from{transform:translateX(32px);opacity:.65}to{transform:none;opacity:1}}
+}

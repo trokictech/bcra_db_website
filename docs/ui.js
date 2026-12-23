@@ -1,8 +1,11 @@
-import {login, logout, call, resume, site, finishInvite, sendInvite} from './connection.js?v=invite1'
+import {openLegacy} from './history.js?v=records1'
+import {login, logout, call, resume, site, finishInvite, sendInvite} from './connection.js?v=records1'
+import {mountWorkspace} from './workspace.js?v=records1'
 
 const $ = id => document.getElementById(id)
 const roles = {admin:'Admin', treasurer:'Treasurer', staff:'Staff', owner:'Site owner', none:'No access', revoke:'No access'}
 const icons = {
+  settings:'M9.6 3.1a1.8 1.8 0 0 1 1.8-1.6h1.2a1.8 1.8 0 0 1 1.8 1.6l.2 1.4 1.8 1 1.3-.6a1.8 1.8 0 0 1 2.3.7l.7 1.2a1.8 1.8 0 0 1-.5 2.4l-1.1.9v3.8l1.1.9a1.8 1.8 0 0 1 .5 2.4l-.7 1.2a1.8 1.8 0 0 1-2.3.7l-1.3-.6-1.8 1-.2 1.4a1.8 1.8 0 0 1-1.8 1.6h-1.2a1.8 1.8 0 0 1-1.8-1.6l-.2-1.4-1.8-1-1.3.6a1.8 1.8 0 0 1-2.3-.7l-.7-1.2a1.8 1.8 0 0 1 .5-2.4l1.1-.9v-3.8l-1.1-.9a1.8 1.8 0 0 1-.5-2.4L4 5.6a1.8 1.8 0 0 1 2.3-.7l1.3.6 1.8-1 .2-1.4Z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
   mail:'M3 5h18v14H3z M3 6l9 7 9-7',
   lock:'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3',
   eye:'M2 12Q12 -3 22 12Q12 27 2 12Z M15 12a3 3 0 1 1 -6 0a3 3 0 1 1 6 0',
@@ -150,6 +153,7 @@ $('exit').onclick=async()=>{
   finally{$('exit').disabled=false}
 }
 function leave(){
+  closeWorkspace()
   ++viewToken
   directory=null
   archived=false
@@ -163,14 +167,16 @@ function leave(){
   visibility(form.querySelector('.reveal'),false)
   message($('login-message'))
 }
-function enter(result){
+function enter(result,openSingle=true){
   directory=result
   form.reset()
   $('access').hidden=true
   $('app').hidden=false
   $('identity').replaceChildren(result.email)
   if(result.site_owner)$('identity').append(el('small','','Site owner'))
-  renderDirectory()
+  const active=directory.organizations.filter(o=>!o.archived)
+  if(openSingle && active.length===1)showSummary(active[0])
+  else renderDirectory()
 }
 function showView(...parts){
   inform('')
@@ -186,7 +192,7 @@ async function refresh(note=''){
   try {
     const result=await call('directory')
     if(token!==viewToken) return
-    enter(result)
+    enter(result,false)
     inform(note)
   } catch(err){
     if(token!==viewToken)return
@@ -202,6 +208,7 @@ function manage(org){
   return actions
 }
 function renderDirectory(){
+  closeWorkspace()
   const groups=directory.organizations
   const head=el('div','row',el('h1','','Organizations'))
   if(directory.site_owner)head.append(button('New organization','primary',createOrganization,'plus'))
@@ -227,26 +234,40 @@ function renderDirectory(){
   if(!cards.childElementCount)cards.append(el('p','',archived?'No archived organizations.':'You have no active organizations.'))
   showView(head,tabs,cards)
 }
-async function showSummary(org){
-  const back=button('Organizations','back',()=>refresh(),'back')
-  const body=el('div','',el('p','panel','Loading summary…'))
-  const token=showView(back,el('h1','',org.name),el('div','info',el('span','tag',roles[org.role]),org.currency),body)
-  try{
-    const data=await call('summary',{org_id:org.id})
-    if(viewToken!==token)return
-    const figures=el('div','figures')
-    for(const [field,label,symbol] of [['donors','Donors','people'],['beneficiaries','Beneficiaries','heart'],['donations','Donations','funds']]){
-      figures.append(el('div','card',el('div','row',label,icon(symbol)),el('strong','',data[field].toLocaleString())))
-    }
-    const cycles=el('div','info')
-    for(const cycle of data.cycles)cycles.append(el('span','tag',cycle.name))
-    if(!data.cycles.length)cycles.append('No sponsorship cycles configured.')
-    body.replaceChildren(figures,el('section','panel',el('h3','','Sponsorship cycles'),cycles))
-    if(controls(org))body.append(el('section','panel row',el('h3','','Organization settings'),manage(org)))
-  }catch(err){
-    if(viewToken!==token)return
-    body.replaceChildren(el('div','panel row',el('p','',failure(err)),button('Retry','',()=>showSummary(org))))
-  }
+let activeOrg=null,unmount=null
+function closeWorkspace(){
+  unmount?.()
+  unmount=null
+  activeOrg=null
+  $('settings').hidden=true
+  $('app').classList.remove('inside-org')
+}
+$('settings').onclick=()=>{
+  const org=activeOrg
+  if(!org || !controls(org))return
+  const ctx=openDialog('Organization settings',org)
+  const item=(label,symbol,run,css='')=>button(label,css,()=>{modal.close();run()},symbol)
+  ctx.body.append(el('p','',org.currency+' · '+roles[org.role]),
+    el('div','setting-list',item('People and roles','people',()=>showPeople(org)),
+      item('Switch organization','organization',()=>refresh())))
+  if(directory.site_owner && org.name==='Bosnian Canadian Relief Association' && org.currency==='CAD')
+    ctx.body.lastElementChild.append(item('Import BCRA history','plus',()=>openLegacy(org,()=>{
+      showSummary(org)
+      inform('Historical records imported. Review the donation list for legacy settlements.')
+    })))
+  if(directory.site_owner)ctx.body.lastElementChild.append(
+    item('New organization','plus',createOrganization),
+    item('Archive organization','archive',()=>changeStatus(org),'danger'))
+  modal.showModal()
+}
+function showSummary(org){
+  closeWorkspace()
+  activeOrg=org
+  $('settings').hidden=!controls(org)
+  $('app').classList.add('inside-org')
+  const root=el('div','workspace',el('h1','',org.name))
+  showView(root)
+  unmount=mountWorkspace(root,org,()=>refresh())
 }
 function openDialog(title,org=null,d=modal){
   const close=button('','bare',()=>d.close(),'close')
