@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="robots" content="noindex,nofollow">
+  <title>BCRA · Check a desktop backup</title>
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./backup-check.css">
+  <script type="module" src="./backup-check.js?v=backup1"></script>
+</head>
+<body>
+  <header><div class="frame bar"><div class="brand"><img src="./mark.svg" alt="" width="52" height="30">BCRA <span>Donation Manager</span></div></div></header>
+  <main class="frame shell">
+    <h1>Check a desktop backup</h1>
+    <p>This page counts records on this device. It has no database connection and cannot save or upload a backup.</p>
+    <section class="panel">
+      <h3>NeDB collections</h3>
+      <p>Select sponsors.db, orphans.db, families.db, students.db, cities.db, managers.db and organizations.db together. Leave out passwords, photos and accounting files.</p>
+      <label for="backup">Choose seven .db files</label>
+      <input type="file" id="backup" accept=".db" multiple>
+      <div id="feedback" role="status"></div>
+      <div id="report"></div>
+    </section>
+    <p><a href="./">Back to sign in</a></p>
+  </main>
+</body>
+</html>

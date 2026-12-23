@@ -1,0 +1,6 @@
+.frame{max-width:780px}
+.shell p,.panel h3{margin-block:14px}
+#backup{padding:10px;height:auto}
+#feedback:not(:empty),#report h3{margin-top:20px}
+a{color:var(--green)}
+.summary-list{margin:10px 0;gap:6px}
