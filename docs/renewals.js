@@ -1,5 +1,5 @@
-import {records} from './connection.js?v=records1'
-import {ageAt,within,cyclesFor,csv} from './ledger.js?v=records1'
+import {records} from './connection.js?v=directory1'
+import {ageAt,within,cyclesFor,csv} from './ledger.js?v=directory1'
 
 /* Preview the last matching agreement in the selected cycle for each
    beneficiary. Treat ambiguous coverage as an exception for manual review. */

@@ -1,5 +1,5 @@
-import {importLegacy} from './connection.js?v=records1'
-import {convertLegacy,readLegacyFiles} from './legacy-import.js?v=records1'
+import {importLegacy} from './connection.js?v=directory1'
+import {convertLegacy,readLegacyFiles} from './legacy-import.js?v=directory1'
 
 function el(tag,css,...children){
   const n=document.createElement(tag)

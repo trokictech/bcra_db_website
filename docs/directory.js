@@ -1,0 +1,293 @@
+/* Shared directory data is scoped to the open organization. A manager is
+   a field contact. Editing a contact never changes sign-in permissions. */
+export const directoryKinds={
+  city:{key:'cities',title:'City',plural:'Cities',ref:'city_id',columns:'name manager organization linked status'},
+  manager:{key:'managers',title:'Manager',plural:'Managers',ref:'manager_id',columns:'name places linked phone email status'},
+  partner:{key:'partners',title:'Local organization',plural:'Local organizations',ref:'local_organization_id',columns:'name places linked phone email status'}
+}
+export const directoryViews=Object.fromEntries(Object.entries(directoryKinds).map(([kind,d])=>
+  [kind,[d.plural,'New '+d.title.toLowerCase(),d.columns,'name',1]]))
+export function checkDirectory(snapshot,orgId){
+  const verified={}
+  for(const {key} of Object.values(directoryKinds)){
+    const rows=snapshot?.[key]
+    if(!Array.isArray(rows)||rows.some(r=>!r.id||r.org_id!==orgId)||new Set(rows.map(r=>r.id)).size!==rows.length)
+      throw Error('Unable to verify the organization directory. Refresh the workspace.')
+    verified[key]=rows
+  }
+  return verified
+}
+export function directoryIndex(data){
+  const result={}
+  const names=kind=>new Map(data[kind].map(row=>[row.id,row.name]))
+  const managers=names('managers'),partners=names('partners')
+  for(const [type,{key,ref}] of Object.entries(directoryKinds)){
+    const linked=new Map()
+    for(const b of data.beneficiaries)if(b[ref])linked.set(b[ref],(linked.get(b[ref])||0)+1)
+    result[type]=data[key].map(row=>{
+      const assigned=type==='city'?[]:data.cities.filter(c=>!c.archived&&c[ref]===row.id).map(c=>c.name)
+      return {...row,legacy:row.legacy_id,linked:linked.get(row.id)||0,places:assigned.length,
+        manager:managers.get(row.manager_id)||'',organization:partners.get(row.local_organization_id)||'',
+        city_names:assigned.sort((a,b)=>a.localeCompare(b)).join(' · '),status:row.archived?'Archived':'Active'}
+    })
+  }
+  return result
+}
+function element(tag,cls,...parts){
+  const e=document.createElement(tag)
+  if(cls)e.className=cls
+  e.append(...parts)
+  return e
+}
+function action(caption,run,cls='small'){
+  const button=element('button',cls,caption)
+  button.type='button'
+  button.onclick=run
+  return button
+}
+function glyph(path){
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+  const stroke=document.createElementNS(svg.namespaceURI,'path')
+  for(const [key,value] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':1.8,
+    'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))svg.setAttribute(key,value)
+  stroke.setAttribute('d',path)
+  svg.append(stroke)
+  return svg
+}
+export function editPencil(caption,run){
+  const button=action(glyph('M15 5l4 4M4 20l4.8-1L20 7.8a2.8 2.8 0 0 0-4-4L4.9 15.1 4 20Z'),run,'dir-pencil')
+  button.title=caption
+  button.setAttribute('aria-label',caption)
+  return button
+}
+const fields={
+  name:['Name','text',255],manager_id:['Manager','manager'],local_organization_id:['Local organization','partner'],
+  phone:['Phone','tel',100],email:['Email','email',320],address:['Address','text',1000],notes:['Notes','textarea',8000],
+  legacy_id:['Legacy ID','text',255]
+}
+const sortNames=(a,b)=>a.name.localeCompare(b.name,'en',{numeric:true,sensitivity:'base'})
+const relation=(data,key)=>data[directoryKinds[fields[key][1]].key]
+const fieldName=(key,kind)=>key==='name'?directoryKinds[kind].title+' name':fields[key][0]
+function inputField(data,record,kind,key){
+  const [,type,max]=fields[key]
+  let control
+  if(Object.hasOwn(directoryKinds,type)){
+    control=element('select')
+    control.add(new Option('Unassigned',''))
+    for(const r of relation(data,key).filter(row=>!row.archived||row.id===record[key]).sort(sortNames)){
+      const opt=new Option(r.name+(r.archived?' (archived)':''),r.id)
+      opt.disabled=r.archived
+      control.add(opt)
+    }
+  }else{
+    control=element(type==='textarea'?'textarea':'input')
+    if(type!=='textarea')control.type=type
+    control.maxLength=max
+    control.required=key==='name'
+  }
+  control.name=key
+  control.value=record[key]??''
+  control.autocomplete='off'
+  control.oninput=()=>control.setCustomValidity('')
+  const label=element('label','',fieldName(key,kind))
+  label.htmlFor=control.id='directory-'+key
+  return {control,field:element('div','rf-field',label,control)}
+}
+
+export function directoryImpact(data,kind,record,changed){
+  if(!record?.id)return 0
+  const ref=directoryKinds[kind].ref
+  const different=key=>Object.hasOwn(changed,key)&&(record[key]??null)!==changed[key]
+  return data.beneficiaries.filter(b=>b[ref]===record.id && (different('name') ||
+    kind==='city' && ((different('manager_id')&&b.manager_inherited) ||
+    (different('local_organization_id')&&b.local_organization_inherited)))).length
+}
+export function openDirectory(ctx,kind,id=null,options={}){
+  const {data,org}=ctx
+  const def=directoryKinds[kind]
+  const item=id?data[def.key].find(x=>x.id===id):{}
+  const canEdit=['owner','admin','staff'].includes(org.role)
+  if(!item||(!id&&!canEdit))return
+  const isCity=kind==='city',singular=def.title.toLowerCase()
+  const people=id?data.beneficiaries.filter(b=>b[def.ref]===id):[]
+  const cities=id&&!isCity?data.cities.filter(c=>c[def.ref]===id&&!c.archived).sort(sortNames):[]
+  const editable=canEdit&&!item.archived
+  const dialog=element('dialog','rf-sheet dir-sheet')
+  dialog.setAttribute('aria-labelledby','directory-title')
+  const heading=element('h2','',id?item.name:'New '+singular)
+  heading.id='directory-title'
+  heading.tabIndex=-1
+  const top=element('div','dir-name',heading)
+  const body=element('div','rf-body')
+  const error=element('div','rf-feedback')
+  error.setAttribute('role','alert')
+  const actions=element('div','rf-actions')
+  let busy=false,dirty=false,editor=null
+  function dismiss(){dialog.close();dialog.remove()}
+  function leave(next){
+    if(busy)return
+    if(dirty){
+      const question=element('dialog','rf-question')
+      question.setAttribute('aria-label','Discard changes?')
+      question.append(element('h3','','Discard unsaved changes?'),element('div','actions',
+        action('Keep editing',()=>question.close()),action('Discard',()=>{question.close();dirty=false;leave(next)},'danger')))
+      question.onclose=()=>question.remove()
+      document.body.append(question)
+      question.showModal()
+      return
+    }
+    dismiss()
+    next?.()
+  }
+  const close=action(glyph('M6 6l12 12M18 6 6 18'),()=>leave(),'bare rf-close')
+  close.setAttribute('aria-label','Close '+singular)
+  const head=element('div','rf-head',element('div','rf-head-content',
+    element('div','rf-type',def.title+(item.archived?' · Archived':'')),top),close)
+  const bottom=element('div','rf-bottom',error,actions)
+  dialog.append(element('div','rf-shell',head,body,bottom))
+  dialog.oncancel=event=>{event.preventDefault();leave()}
+  dialog.onclose=()=>dialog.remove()
+  async function save(payload){
+    if(busy)return
+    busy=true
+    error.textContent=''
+    dialog.setAttribute('aria-busy','true')
+    dialog.firstElementChild.inert=true
+    try{
+      const saved=await ctx.save(kind,{...payload,...(id?{id,version:item.version}:{})})
+      dismiss()
+      if(saved?.id)ctx.open(kind,saved.id)
+    }catch(e){
+      error.textContent=e.message||'Could not save changes.'
+    }finally{
+      busy=false
+      dialog.removeAttribute('aria-busy')
+      if(dialog.firstElementChild)dialog.firstElementChild.inert=false
+    }
+  }
+  function changeState(){
+    const restore=!!item.archived
+    const title=restore?'Restore':'Archive'
+    const question=element('dialog','rf-question')
+    question.setAttribute('aria-label',title+' '+singular)
+    question.append(element('h3','',title+' '+item.name+'?'),
+      element('p','rf-note',restore?'Make this record available for new assignments.':'This keeps the record and removes it from assignment lists.'),
+      element('div','actions',action('Cancel',()=>question.close()),
+        action(title,()=>{question.close();save({archived:!restore})},restore?'primary':'danger')))
+    question.onclose=()=>question.remove()
+    document.body.append(question)
+    question.showModal()
+  }
+  const destinations=isCity?['manager_id','local_organization_id']:[]
+  function startEdit(keys,target,focusKey=keys[0]){
+    if(busy||!editable)return
+    if(editor){
+      if(dirty){error.textContent='Save or cancel the current change first.';return}
+      editor.cancel()
+    }
+    const initial=target?Array.from(target.childNodes):[]
+    const form=element('form','dir-editor')
+    form.method='post'
+    const controls={}
+    for(const key of keys){
+      const entry=inputField(data,item,kind,key)
+      controls[key]=entry.control
+      form.append(entry.field)
+    }
+    const cancel=()=>{
+      if(!id){leave();return}
+      target.replaceChildren(...initial)
+      dirty=false;editor=null;error.textContent=''
+      target.querySelector('button.dir-pencil')?.focus({preventScroll:true})
+    }
+    editor={cancel}
+    const submit=element('button','primary small',id?'Save':'Add '+singular)
+    submit.type='submit'
+    const impact=element('p','rf-caution')
+    impact.hidden=true
+    const clearConfirmation=()=>{dirty=true;impact.hidden=true;submit.textContent=id?'Save':'Add '+singular;error.textContent=''}
+    form.oninput=form.onchange=clearConfirmation
+    form.append(impact,element('div','rf-row-actions',action('Cancel',cancel),submit))
+    form.onsubmit=event=>{
+      event.preventDefault()
+      if(busy)return
+      const patch=Object.fromEntries(Object.entries(controls).map(([key,c])=>[key,c.value.trim()||null]))
+      if(controls.name&&!patch.name){
+        controls.name.setCustomValidity('Enter a name.')
+        controls.name.reportValidity()
+        return
+      }
+      if(id&&keys.every(k=>(item[k]??null)===patch[k])){cancel();return}
+      const n=directoryImpact(data,kind,item,patch)
+      if(n&&impact.hidden){
+        impact.textContent='This change updates '+n.toLocaleString('en-CA')+' linked '+(n===1?'beneficiary':'beneficiaries')+'. Sponsorships and payments stay unchanged.'
+        impact.hidden=false
+        submit.textContent='Confirm change'
+        submit.focus()
+        return
+      }
+      save(patch)
+    }
+    if(target)target.replaceChildren(form)
+    else body.append(form)
+    controls[focusKey].focus()
+    controls[focusKey].select?.()
+  }
+  const nameBar=element('div','dir-heading')
+  function factsBlock(title,keys){
+    const block=element('section','rf-block',element('h3','',title))
+    const list=element('dl','rf-facts dir-facts')
+    for(const key of keys){
+      const label=fieldName(key,kind)
+      const value=element('dd','dir-value')
+      const content=element('span','dir-text',item[key]||'—')
+      if(Object.hasOwn(directoryKinds,fields[key][1])){
+        const related=relation(data,key).find(r=>r.id===item[key])
+        if(related)content.replaceChildren(action(related.name,()=>leave(()=>ctx.open(fields[key][1],related.id)),'dir-arrow'))
+        else content.textContent='Unassigned'
+      }
+      value.append(content)
+      if(editable)value.append(editPencil('Edit '+label.toLowerCase(),()=>startEdit([key],value)))
+      list.append(element('div','',element('dt','',label),value))
+    }
+    block.append(list)
+    body.append(block)
+  }
+  const contact=['phone','email','address','notes']
+  if(id){
+    if(editable)top.append(editPencil('Edit '+singular+' name',()=>startEdit(['name'],nameBar)))
+    body.append(nameBar)
+    const counter=action('View '+people.length.toLocaleString('en-CA')+' '+(people.length===1?'beneficiary':'beneficiaries'),
+      ()=>leave(()=>ctx.showLinked(kind,id)),'dir-counter')
+    counter.disabled=!people.length
+    body.append(counter)
+    if(isCity){
+      factsBlock('Default assignments',destinations)
+      body.append(element('p','rf-note','New beneficiaries inherit these assignments. Individual overrides stay in place.'))
+    }
+    if(kind==='manager')body.append(element('p','rf-note','This is a field contact. Website permissions are managed under People and roles.'))
+    factsBlock(isCity?'City details':'Contact information',[...contact,'legacy_id'])
+    if(!isCity){
+      const links=element('section','rf-block',element('h3','','Assigned cities ('+cities.length+')'))
+      for(const city of cities)links.append(action(element('span','rf-row-label',element('strong','',city.name)),
+        ()=>leave(()=>ctx.open('city',city.id)),'rf-row'))
+      if(!cities.length)links.append(element('p','rf-empty','No cities assigned.'))
+      if(editable)links.append(action('+ Add city',()=>leave(()=>ctx.open('city',null,{[def.ref]:id})),'small dir-add'))
+      body.append(links)
+    }
+    if(canEdit){
+      const inUse=!item.archived&&(people.length||cities.length)
+      if(inUse)actions.append(element('p','rf-empty','Reassign linked records before archiving.'))
+      else actions.append(action(item.archived?'Restore':'Archive',changeState,item.archived?'small':'small danger'))
+    }
+    actions.append(action('Close',()=>leave()))
+  }else{
+    for(const key of destinations)item[key]=options[key]||null
+    bottom.classList.add('dir-new-footer')
+  }
+  document.body.append(dialog)
+  dialog.showModal()
+  if(!id)startEdit(['name',...destinations,...contact,'legacy_id'],null)
+  else if(editable&&options.edit)startEdit(['name'],nameBar)
+  else heading.focus({preventScroll:true})
+}

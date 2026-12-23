@@ -1,6 +1,6 @@
-import {openLegacy} from './history.js?v=records1'
-import {login, logout, call, resume, site, finishInvite, sendInvite} from './connection.js?v=records1'
-import {mountWorkspace} from './workspace.js?v=records1'
+import {openLegacy} from './history.js?v=directory1'
+import {login, logout, call, resume, site, finishInvite, sendInvite} from './connection.js?v=directory1'
+import {mountWorkspace} from './workspace.js?v=directory1'
 
 const $ = id => document.getElementById(id)
 const roles = {admin:'Admin', treasurer:'Treasurer', staff:'Staff', owner:'Site owner', none:'No access', revoke:'No access'}
@@ -249,6 +249,7 @@ $('settings').onclick=()=>{
   const item=(label,symbol,run,css='')=>button(label,css,()=>{modal.close();run()},symbol)
   ctx.body.append(el('p','',org.currency+' · '+roles[org.role]),
     el('div','setting-list',item('People and roles','people',()=>showPeople(org)),
+      item('Cities, managers and local organizations','organization',()=>unmount?.showDirectory?.()),
       item('Switch organization','organization',()=>refresh())))
   if(directory.site_owner && org.name==='Bosnian Canadian Relief Association' && org.currency==='CAD')
     ctx.body.lastElementChild.append(item('Import BCRA history','plus',()=>openLegacy(org,()=>{

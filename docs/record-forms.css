@@ -103,3 +103,50 @@ button.rf-chip{font-size:.78rem;color:var(--green);font-weight:500;background:#e
   .rf-sheet[open]{animation:rf-slide .2s ease-out}
   @keyframes rf-slide{from{transform:translateX(32px);opacity:.65}to{transform:none;opacity:1}}
 }
+
+/* The drawer stays open while an individual profile field is updated. */
+.rf-headline,.rf-detail-line,.rf-history-action{display:flex;align-items:center;gap:10px}
+.rf-headline h2{overflow-wrap:anywhere;min-width:0}
+.rf-headline .rf-pencil{margin-top:8px}
+button.rf-pencil{
+  flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;
+  min-height:34px;padding:0;border:1px solid transparent;background:transparent;color:var(--green);border-radius:9px
+}
+button.rf-pencil svg{width:16px;height:16px}
+button.rf-pencil:hover:enabled,button.rf-pencil[aria-expanded=true]{background:var(--mint);border-color:#cfe1d5}
+.rf-contact{gap:0}
+.rf-contact>.rf-detail{
+  align-items:center;grid-template-columns:minmax(95px,30%) minmax(0,1fr);padding:4px 0;gap:0 12px
+}
+.rf-contact>.rf-detail+.rf-detail{border-top:1px solid #e9eae2}
+.rf-contact dd{margin:0;min-width:0}
+.rf-detail-line{min-height:34px;justify-content:space-between}
+.rf-detail-value{min-width:0;line-height:1.48}
+.rf-unset{color:var(--muted)}
+button.rf-related{
+  display:inline;background:none;border:0;border-radius:0;padding:0;min-height:0;color:var(--green);font:inherit;
+  text-align:left;white-space:normal;overflow-wrap:anywhere;text-decoration:underline;text-decoration-color:#93b7a7;text-underline-offset:3px
+}
+button.rf-related:hover:enabled{background:none;text-decoration-color:currentColor}
+.rf-inline{
+  grid-column:1/-1;margin:12px 0;padding:14px;background:#f0f6ef;border:1px solid #d2e3d6;
+  border-radius:12px;min-width:0;scroll-margin-block:20px
+}
+.rf-inline>.rf-field,.rf-inline>.rf-linked>.rf-field:first-child,.rf-inline>div>.rf-pair:first-child .rf-field{margin-top:0}
+.rf-inline .rf-actions{margin-top:13px;gap:8px}
+.rf-inline .rf-actions button{min-height:36px;font-size:.86rem;padding:7px 15px}
+.rf-history-action{margin:14px 0 4px}
+button.rf-add{
+  display:flex;align-items:center;justify-content:center;gap:7px;width:100%;padding:10px 14px;
+  min-height:42px;font-size:.91rem;font-weight:650;background:var(--mint);color:var(--green);
+  border:1px solid #c9dfd1;border-radius:10px
+}
+button.rf-add svg{width:18px;height:18px}
+button.rf-add:hover:enabled{background:#dcefe2;border-color:#a7c9b7}
+@media(max-width:430px){
+  .rf-contact>.rf-detail{grid-template-columns:minmax(78px,28%) minmax(0,1fr);gap:0 9px}
+  .rf-detail-line{gap:5px}
+  .rf-inline>div>.rf-pair:first-child .rf-field+.rf-field{margin-top:12px}
+}
+.rf-bottom:has(>.rf-feedback:empty):has(>.rf-actions:empty){display:none}
+.rf-detail-value .rf-hint{margin-top:2px;font-size:.76rem}

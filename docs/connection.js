@@ -71,6 +71,9 @@ export async function call(action, params = {}) {
 export async function records(action,params) {
   return authenticated('/rest/v1/rpc/dm_records', {p_action:action, p_payload:params})
 }
+export async function directoryRecords(action,params) {
+  return authenticated('/rest/v1/rpc/dm_directory',{p_action:action,p_payload:params})
+}
 export async function reviewLegacy(org_id) {
   return authenticated('/rest/v1/rpc/dm_legacy_review',{p_org_id:org_id})
 }

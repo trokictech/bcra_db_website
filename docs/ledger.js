@@ -85,7 +85,7 @@ export function summarize(data,today){
     const now=rows.filter(s=>s.period==='Active'),latest=now[0]||rows[0]
     const age=ageAt(b.dob,today)
     const warning=age!=null && ((e.program==='orphan' && age>=17)||(e.program==='student' && age>=23))
-    return {id:b.id,name:b.display_name,legacy:e.legacy_id||b.legacy_id,program:e.program||b.legacy_program,dob:b.dob,age,adults:b.adults,children:b.children,
+    return {id:b.id,city_id:b.city_id,manager_id:b.manager_id,local_organization_id:b.local_organization_id,name:b.display_name,legacy:e.legacy_id||b.legacy_id,program:e.program||b.legacy_program,dob:b.dob,age,adults:b.adults,children:b.children,
       email:b.email,phone:b.phone,city:b.city,address:b.address,manager:b.manager,organization:b.local_organization,school:e.school,gpa:e.gpa,
       start:e.start_on,end:e.end_on,contract,warning:warning?'Review age':'',primary:latest?.primary,secondary:latest?.secondary,
       status:now.length?'Sponsored':rows.some(r=>r.period==='Upcoming')?'Upcoming':'No current sponsor',
@@ -130,6 +130,8 @@ export function filterRows(rows,state){
     if((program&&program!==r.program)||(status&&status!==r.status)||(period&&period!==r.period)||
        (role&&role!==r.role)||(contract&&contract!==r.contract)||(warning&&!r.warning)||
        (manager&&manager!==r.manager)||(donor_id&&r.donor_id!==donor_id))return false
+    if((state.city_id&&r.city_id!==state.city_id)||(state.manager_id&&r.manager_id!==state.manager_id)||
+       (state.local_organization_id&&r.local_organization_id!==state.local_organization_id))return false
     if(!within(r.start,r.end,from,to))return false
     if(!words.length)return true
     const haystack=fold(Object.values(r).join(' '))
