@@ -1,6 +1,16 @@
+import {ageAt,ageLimits,enrollmentReview} from './ledger.js?v=stripes9'
+
 /* Organization-scoped records. A drawer receives a snapshot and writes only
    through the parent workspace, which owns the active session and refresh. */
 const programNames={orphan:'Orphan',family:'Family',student:'Student'}
+export const contractLabels={open:'Open-ended',later:'Active',upcoming:'Upcoming',current:'Ends this cycle',
+  next:'Ends next cycle',year:'Ends within 12 months',history:'Expired',expired:'Expired · Still sponsored',missing:'No contract'}
+export const contractFlags={current:'orange',next:'amber',year:'blue',history:'red',expired:'red',missing:'amber'}
+export function contractBand(r){
+  if(r.contract==='Upcoming')return 'upcoming'
+  if(r.expiry==='expired'&&!r.contractSponsored)return 'history'
+  return r.expiry
+}
 const tableNames={donor:'donors',beneficiary:'beneficiaries',sponsorship:'sponsorships',donation:'donations',promote:'beneficiaries'}
 const names={donor:'Donor',beneficiary:'Beneficiary',sponsorship:'Sponsorship',donation:'Donation',promote:'Student enrollment'}
 const dateFormat=new Intl.DateTimeFormat('en-CA',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
@@ -126,6 +136,15 @@ function row(title,sub,value,open){
   if(value!=null && value!=='')el.append(node('span','rf-row-value',value))
   if(open)el.append(icon('next'))
   return el
+}
+function paymentState(pledged,due){
+  const label=!pledged?'No pledge':!due?'Paid':due<pledged?'Partial':'Unpaid'
+  const state=!pledged?'flag-amber':!due?'rf-paid':due<pledged?'rf-due flag-amber':'rf-due flag-red'
+  return node('span','rf-state row-status '+state,label)
+}
+function paymentAmount(c,pledged,due){
+  if(!pledged)return '—'
+  return c.money(due||pledged)+(due&&due<pledged?' due':'')
 }
 function timeline(title,rows,build,empty,action){
   const header=sectionTitle(title,action)
@@ -262,13 +281,9 @@ function applicableCycles(cycles,date){
   }
   return ordered(result,'start_on').reverse()
 }
-function atAge(dob,today){
-  if(!dob)return null
-  return Number(today.slice(0,4))-Number(dob.slice(0,4))-Number(today.slice(5)<dob.slice(5))
-}
 function ageNotice(person,program,asOf){
-  const age=atAge(person?.dob,asOf)
-  const boundary=program==='orphan'?18:program==='student'?24:null
+  const age=ageAt(person?.dob,asOf)
+  const boundary=ageLimits[program]
   if(!boundary||age==null||age<boundary-1)return null
   return node('p','rf-caution','Age '+age+' on '+dateText(asOf)+'. Review '+program+' program eligibility before continuing.')
 }
@@ -527,7 +542,7 @@ function profileFields(c,s,type,r){
   }else if(r.kind==='family'){
     detail('adults','Adults')
     detail('children','Children')
-  }else detail('dob','Date of birth',r.dob?together(dateText(r.dob),'Age '+atAge(r.dob,c.today)):null)
+  }else detail('dob','Date of birth',r.dob?together(dateText(r.dob),'Age '+ageAt(r.dob,c.today)):null)
   if(!donor)related(directoryKeys[0])
   detail('email','Email')
   detail('phone','Phone')
@@ -583,7 +598,13 @@ function contractSection(c,s,record,e,allowPromotion){
   const label=e?programNames[e.program]+' contract':'Contract missing'
   const section=node('section','rf-block rf-contract')
   const header=sectionTitle(label)
-  const list=facts(e?[['Dates',coverageDates(e)],['Program ID',e.legacy_id],['School',e.school],['GPA',e.gpa]]:
+  let term=e&&coverageDates(e)
+  const band=contractBand(c.enrollmentFields(record,e))
+  if(!e)header.firstElementChild.className='row-status flag-amber'
+  else if(contractFlags[band]){
+    term=node('span','rf-contract-dates row-status flag-'+contractFlags[band],contractLabels[band],term)
+  }
+  const list=facts(e?[['Dates',term],['Program ID',e.legacy_id],['School',e.school],['GPA',e.gpa]]:
     [['Original program',programNames[record.legacy_program]],['Program ID',record.legacy_id]])
   list.className='rf-facts rf-contact'
   section.append(header,list)
@@ -710,12 +731,11 @@ function sponsorshipHistory(c,s,sponsorships,grouped,action){
   function build({r,group,name,program,pledged,due},prior,list){
     if(prior?.group!==group)
       list.append(node('div','rf-period-title',node('strong','',name),program?node('span','',program):null))
-    const amount=pledged?c.money(due||pledged):'-'
-    const status=!pledged?'No pledge':due?'Due':'Paid'
+    const amount=paymentAmount(c,pledged,due)
+    const status=paymentState(pledged,due)
     const period=btn('',()=>s.go('sponsorship',r.id),'rf-period')
-    period.setAttribute('aria-label',together(name,program,spanText(r),amount+' '+status.toLowerCase()))
-    period.append(coverageDates(r),node('strong','rf-amount',amount),
-      node('span','rf-state'+(due?' rf-due':pledged?' rf-paid':''),status),icon('next'))
+    period.setAttribute('aria-label',together(name,program,spanText(r),status.textContent,pledged?amount:null))
+    period.append(coverageDates(r),node('strong','rf-amount',amount),status,icon('next'))
     return period
   }
   return profileHistory('Sponsorship history',entries,'No sponsorships recorded.',action,build,
@@ -748,9 +768,8 @@ function profile(c,s,type,record,defaults){
     const name=ward.get(r.beneficiary_id)?.display_name
     const role=r.primary_donor_id===record.id?'Primary':'Co-sponsor'
     const term=node('span','rf-donor-term',coverageDates(r),node('span','',role))
-    const entry=row(name,term,due?money(due)+' due':money(amountMinor)+' paid',()=>go('sponsorship',r.id))
-    if(due)entry.className+=' has-balance'
-    return entry
+    const payment=node('span','rf-payment',paymentAmount(c,amountMinor,due),paymentState(amountMinor,due))
+    return row(name,term,payment,()=>go('sponsorship',r.id))
   }
   if(type==='donor'){
     const pledges=d.pledges.filter(p=>p.donor_id===record.id)
@@ -766,7 +785,11 @@ function profile(c,s,type,record,defaults){
       ({p,r})=>sponsorLink(r,[p]),({p})=>balance(p)!==0))
     body.append(profileHistory('Donations',gifts,'No donations recorded.',
       canPay&&shortcut('Record donation','donation',{donor_id:record.id}),
-      g=>row(dateText(g.received_on),g.reference,money(g.amount_minor),()=>go('donation',g.id))))
+      g=>{
+        const amount=balance(g)>0?node('span','rf-payment',money(g.amount_minor),
+          node('span','rf-state row-status flag-amber',money(balance(g))+' unallocated')):money(g.amount_minor)
+        return row(dateText(g.received_on),g.reference,amount,()=>go('donation',g.id))
+      }))
   }else if(type==='beneficiary'){
     const contracts=c.contractsFor(record.id)
     const active=contracts.find(x=>x.id===defaults.enrollment_id)||contracts.find(e=>e.start_on<=today&&(!e.end_on||e.end_on>=today))||contracts[0]
@@ -779,8 +802,15 @@ function profile(c,s,type,record,defaults){
       grouped.get(p.sponsorship_id).push(p)
     }
     body.append(funds(related))
-    const alert=ageNotice(record,active?.program,today)
-    if(alert)body.append(alert)
+    c.enrollmentFields=enrollmentReview(d,today)
+    const review=c.enrollmentFields(record,active)
+    if(review.ageBand==='missing')body.append(node('p','rf-age-notice row-status flag-amber','Missing date of birth'))
+    else if(review.ageBand){
+      const reached=review.ageBand==='reached'
+      const birthday=(reached?'Turned ':'Turns ')+review.limit+' on '+dateText(review.limitDate)
+      body.append(node('p','rf-age-notice row-status '+(reached?'flag-red':'flag-amber'),
+        'Age '+review.age+' · '+birthday+' · '+programNames[review.program]+' program'))
+    }
     profileFields(c,s,type,record)
     for(const e of contracts){
       const promote=e.program==='orphan'&&!contracts.some(next=>next.program==='student'&&next.start_on>e.start_on)
@@ -796,13 +826,14 @@ function profile(c,s,type,record,defaults){
   }else if(type==='sponsorship'){
     const pledges=c.commitments(record)
     const e=contract.get(record.enrollment_id)
-    body.append(funds(pledges),block('Coverage',row(ward.get(record.beneficiary_id)?.display_name,
+    body.append(funds(pledges),block('Sponsorship period',row(ward.get(record.beneficiary_id)?.display_name,
       together(programNames[e.program],spanText(record)),null,()=>go('beneficiary',record.beneficiary_id,{enrollment_id:e.id}))))
     for(const p of pledges){
       const receipts=d.donation_allocations.filter(a=>a.pledge_id===p.id)
       const payments=receipts.map(a=>({amount_minor:a.amount_minor,donation:gift.get(a.donation_id)})).sort((a,b)=>b.donation.received_on.localeCompare(a.donation.received_on))
       const part=block(p.donor_id===record.primary_donor_id?'Primary sponsor':'Co-sponsor',
-        row(donor.get(p.donor_id)?.display_name,campaign.get(p.campaign_id)?.name,money(p.amount_minor),()=>go('donor',p.donor_id)),
+        row(donor.get(p.donor_id)?.display_name,campaign.get(p.campaign_id)?.name,
+          node('span','rf-payment',money(p.amount_minor),paymentState(Number(p.amount_minor),balance(p))),()=>go('donor',p.donor_id)),
         facts([['Committed',p.made_on?dateText(p.made_on):null],['Paid',money(p.allocated_minor)],['Outstanding',money(balance(p))],['Transaction ID',p.legacy_transid]]))
       if(payments.length)part.append(timeline('Payment history',payments,({amount_minor,donation})=>row(dateText(donation.received_on),donation.reference,money(amount_minor),()=>go('donation',donation.id))))
       if(canPay&&balance(p)>0)part.append(node('div','rf-row-actions',addGift(p.donor_id,p.id)))
@@ -815,8 +846,10 @@ function profile(c,s,type,record,defaults){
     }
   }else if(type==='donation'){
     const allocations=d.donation_allocations.filter(a=>a.donation_id===record.id)
+    const unallocated=balance(record)
     body.append(block(record.import_key?.startsWith('db_old:paid:')?'Legacy pledge settlement':'Donation',row(donor.get(record.donor_id)?.display_name,dateText(record.received_on),money(record.amount_minor),()=>go('donor',record.donor_id)),
-      facts([['Reference',record.reference],['Allocated',money(record.allocated_minor)],['Unallocated',money(balance(record))]])))
+      facts([['Reference',record.reference],['Allocated',money(record.allocated_minor)],['Unallocated',
+        unallocated>0?node('span','row-status flag-amber',money(unallocated)):money(unallocated)]])))
     body.append(timeline('Allocation details',allocations,a=>{
       const p=pledge.get(a.pledge_id), sp=sponsor.get(p?.sponsorship_id)
       const caption=campaign.get(a.campaign_id)?.name
@@ -1029,7 +1062,7 @@ function sponsorshipForm(c,s,r,opts){
     },'rf-chip'))
   }
   syncProgram(!base&&!opts.campaign_id)
-  s.body.append(block('Coverage',participant,dates.view,shortcuts,alert,campaign))
+  s.body.append(block('Sponsorship period',participant,dates.view,shortcuts,alert,campaign))
   if(renew)s.body.prepend(node('p','rf-info','Renewing '+spanText(renew)+'. New pledges begin unpaid. Review dates and amounts before saving.'))
   function pledgeFields(label,p,id){
     const person=picker(label,donors,p?.donor_id||id)

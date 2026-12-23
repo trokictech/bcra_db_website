@@ -1,5 +1,5 @@
-import {openAssignments,cityTags,symbol} from './assignments.js?v=legend8'
-import {editSlots} from './record-forms.js?v=cycles5'
+import {openAssignments,cityTags,symbol} from './assignments.js?v=stripes9'
+import {editSlots} from './record-forms.js?v=stripes9'
 
 /* Shared directory data is scoped to the open organization. A manager is
    a field contact. Editing a contact never changes sign-in permissions. */

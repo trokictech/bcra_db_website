@@ -72,23 +72,19 @@ export function dateShortcuts(cycles,today){
   return [...options,['year','This year',{start:y+'-01-01',end:y+'-12-31'}],
     ['previous','Last year',{start:(y-1)+'-01-01',end:(y-1)+'-12-31'}]]
 }
-export const hasNotes=row=>[row.notes,row.primaryNote,row.secondaryNote].some(s=>!!s?.trim())
-export function summarize(data,today){
-  const donors=byId(data.donors),beneficiaries=byId(data.beneficiaries)
-  const enrollments=byId(data.enrollments),campaigns=byId(data.campaigns)
-  const promises=by(data.pledges,'sponsorship_id'),allocation=by(data.donation_allocations,'donation_id')
-  const forMember=by(data.enrollments,'beneficiary_id')
-  const donations=byId(data.donations), receipts=by(data.donation_allocations,'pledge_id')
+/* The profile and every register classify the same enrollment against
+   today's date and the organization's own cycle boundaries. */
+export function enrollmentReview(data,today){
   const periods=dateShortcuts(data.org_cycles,today)
   const current=periods.find(([key])=>key==='current')?.[2]
   const next=periods.find(([key])=>key==='next')?.[2]
   const horizon=anniversary(today,1)
   const cycleOf=date=>current&&current.start<=date&&date<=current.end?'current':
     next&&next.start<=date&&date<=next.end?'next':''
-  const sponsored=new Set(data.sponsorships.filter(s=>phase(s.start_on,s.end_on,today)==='Active').map(s=>s.enrollment_id))
+  const sponsored=new Set((data.sponsorships||[]).filter(s=>phase(s.start_on,s.end_on,today)==='Active').map(s=>s.enrollment_id))
   /* Use the exact enrollment for each agreement, including when a former
      orphan has subsequently entered the student program. */
-  const enrollmentFields=(b,entry)=>{
+  return (b,entry)=>{
     const program=entry?.program||b?.legacy_program||(b?.kind==='family'?'family':undefined)
     const limit=ageLimits[program]??null
     const age=ageAt(b?.dob,today)
@@ -103,6 +99,15 @@ export function summarize(data,today){
       expiry,withinYear,contractSponsored:!!entry&&sponsored.has(entry.id),
       contract:entry?phase(entry.start_on,end,today):'Missing'}
   }
+}
+export const hasNotes=row=>[row.notes,row.primaryNote,row.secondaryNote].some(s=>!!s?.trim())
+export function summarize(data,today){
+  const donors=byId(data.donors),beneficiaries=byId(data.beneficiaries)
+  const enrollments=byId(data.enrollments),campaigns=byId(data.campaigns)
+  const promises=by(data.pledges,'sponsorship_id'),allocation=by(data.donation_allocations,'donation_id')
+  const forMember=by(data.enrollments,'beneficiary_id')
+  const donations=byId(data.donations), receipts=by(data.donation_allocations,'pledge_id')
+  const enrollmentFields=enrollmentReview(data,today)
   const report=[]
   const sponsorship=data.sponsorships.map(s=>{
     const b=beneficiaries.get(s.beneficiary_id),e=enrollments.get(s.enrollment_id)
@@ -179,7 +184,7 @@ export function summarize(data,today){
       name:b.display_name,manager:b.manager,program:e.program,role:item.role==='primary'?'Primary':'Co-sponsor',
       start:item.start_on,end:item.end_on,total:+item.amount_minor,last_payment:item.paid_on,made:item.made_on,
       transaction:item.legacy_transid,status:item.paid_on?'Paid date present':'No paid date',
-      reason:({coverage:'Unmatched coverage',duplicate:'Repeated sponsor',invalid:'Check source'})[item.reason]||'Check source',
+      reason:({coverage:'Unmatched sponsorship period',duplicate:'Repeated sponsor',invalid:'Check source'})[item.reason]||'Check source',
       paid:item.paid_on?+item.amount_minor:0,source_index:item.source_index}
   })
   return {donor,beneficiary,sponsorship,donation,report,review,totals}

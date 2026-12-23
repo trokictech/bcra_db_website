@@ -1,5 +1,7 @@
 import {records,rollover} from './connection.js?v=cycles5'
-import {ageAt,within,cyclesFor,csv,localDay,fold,labels} from './ledger.js?v=legend8'
+import {ageAt,within,cyclesFor,csv,localDay,fold,labels} from './ledger.js?v=stripes9'
+
+const alreadyCovered='Covered in target cycle'
 
 /* Preview the last matching agreement in the selected cycle for each
    beneficiary. Treat ambiguous coverage as an exception for manual review. */
@@ -23,7 +25,7 @@ export function renewalPlan(data,matching,source,target){
     const age=ageAt(person?.dob,target.end)
     const related=data.sponsorships.filter(s=>s.beneficiary_id===row.beneficiary_id)
     let reason=''
-    if(related.some(s=>within(s.start_on,s.end_on,target.start,target.end)))reason='Covered in target cycle'
+    if(related.some(s=>within(s.start_on,s.end_on,target.start,target.end)))reason=alreadyCovered
     else if(related.some(s=>s.id!==row.id && s.end_on>=row.end))reason='Later or overlapping terms'
     else if(!enrollment || !person || enrollment.start_on>target.start || (enrollment.end_on && enrollment.end_on<target.end))reason='Review contract dates'
     else if(enrollment.program==='orphan' && (age==null || age>=18))reason=age==null?'Missing birth date':'18 by end of cycle'
@@ -56,7 +58,7 @@ export function renewalReview(ctx,matchingRows,afterSave){
   const years=new Set([year,year-1,...matchingRows.map(row=>Number(row.end.slice(0,4)))])
   const cycles=[...new Map([...years].flatMap(y=>cyclesFor(data.org_cycles,y)).map(c=>[c.start,c])).values()].sort((a,b)=>a.start.localeCompare(b.start))
   const source=el('select')
-  source.setAttribute('aria-label','Original coverage cycle')
+  source.setAttribute('aria-label','Original sponsorship cycle')
   for(let i=cycles.length-2;i>=0;i--){
     const c=cycles[i]
     if(c.end>=today)continue
@@ -143,7 +145,9 @@ export function renewalReview(ctx,matchingRows,afterSave){
       check.setAttribute('aria-label','Renew '+p.row.name)
       check.disabled=!!p.reason
       check.onchange=update
-      body.append(el('tr','',...[check,p.row.name,p.row.primary,p.row.secondary||'—',money(p.row.total),p.reason||'Eligible'].map(v=>el('td','',v))))
+      const review=el('span',p.reason&&p.reason!==alreadyCovered?'row-status flag-amber':'row-status',
+        p.reason===alreadyCovered?'Already sponsored in target cycle':p.reason||'Eligible')
+      body.append(el('tr','',...[check,p.row.name,p.row.primary,p.row.secondary||'—',money(p.row.total),review].map(v=>el('td','',v))))
     }
     grid.append(body)
     rows.replaceChildren(grid)
@@ -160,7 +164,7 @@ export function renewalReview(ctx,matchingRows,afterSave){
 
 const reasons={
   ready:'Renew',missing_co:'Add co-sponsor',turns_18:'Turns 18',already_renewed:'Already renewed',
-  overlap:'Overlapping coverage',target_conflict:'Different terms next cycle',target_paid:'Next cycle has payments',
+  overlap:'Overlapping sponsorships',target_conflict:'Different terms next cycle',target_paid:'Next cycle has payments',
   contract_ended:'Contract already ends',contract_short:'Contract ends mid-cycle',contract_conflict:'Check contract dates',
   campaign_inactive:'Check campaign dates',review_pledges:'Check sponsor amounts',age_review:'Check age or date of birth',
   future_coverage:'Future sponsorship on file',missing_dob:'Missing date of birth',
@@ -178,6 +182,12 @@ function ageDate(dob){
 }
 const decision=(row,manual)=>manual.has(row.id)?'manual_end':row.action
 const description=(row,action)=>action==='manual_end'?'End contract':action==='age_end'?'Turns 18 on '+day(ageDate(row.dob)):reasons[row.reason]||'Check record'
+function actionStatus(row,action){
+  if(renews(action)||row.reason==='already_renewed')return 'row-status'
+  if(action==='manual_end'||['overlap','contract_conflict','target_conflict','legacy_conflict','age_review'].includes(row.reason))
+    return 'row-status flag-red'
+  return row.reason==='contract_ended'?'row-status flag-orange':'row-status flag-amber'
+}
 function newAmount(row,action){
   if(!renews(action))return 0
   return row.pledges.slice(action==='add_co'?1:0).reduce((total,p)=>total+p.amount_minor,0)
@@ -352,7 +362,8 @@ export async function rolloverReview(ctx,afterSave,previous=null,request=rollove
         if(row.pledges.length>1)name.append(el('span','cycle-split',(i?'Co-sponsor · ':'')+money(p.amount_minor)))
         sponsor.append(name)
       }
-      const choice=el('td','cycle-action'+(ends(action)?' warn':action==='skip'?' cycle-skip':''))
+      const status=el('div',actionStatus(row,action))
+      const choice=el('td','cycle-action',status)
       if(choosing&&row.can_end&&row.action==='renew'){
         const select=el('select')
         select.setAttribute('aria-label','Action for '+row.name)
@@ -369,8 +380,13 @@ export async function rolloverReview(ctx,afterSave,previous=null,request=rollove
           const replacement=actionInputs.get(row.id)||choices.get(group)
           replacement.focus({preventScroll:true})
         }
-        choice.append(select)
-      }else choice.textContent=description(row,action)
+        status.append(select)
+      }else if(action==='age_end'){
+        status.append('End '+day(plan.source.end_on),el('small','','Turns 18 on '+day(ageDate(row.dob))))
+      }else status.textContent=description(row,action)
+      if(action==='manual_end')status.append(el('small','',day(plan.source.end_on)))
+      else if(row.contract_end&&['contract_ended','contract_short'].includes(row.reason))
+        status.append(el('small','',day(row.contract_end)))
       const person=el('td','cycle-person',el('strong','',row.name))
       if(row.legacy_id)person.append(el('span','cycle-ref','#'+row.legacy_id))
       tr.append(person,el('td','cycle-program',labels[row.program]),sponsor,
