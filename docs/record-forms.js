@@ -307,9 +307,20 @@ function context(ctx){
   return {...ctx,d,today,money,donor,ward,contract,sponsor,pledge,gift,campaign,canEdit,canPay,contractsFor,commitments,donorOptions,programOptions}
 }
 
-function openSheet(ctx,type,title,mode){
+export function confirmDiscard(next){
+  const question=node('dialog','rf-question')
+  question.setAttribute('aria-label','Discard unsaved changes?')
+  question.append(node('h3','','Discard unsaved changes?'),
+    node('p','','Your changes to this record have not been saved.'),
+    node('div','rf-actions',btn('Keep editing',()=>question.close(),''),btn('Discard changes',()=>{question.close();next()},'danger')))
+  question.onclose=()=>question.remove()
+  document.body.append(question)
+  question.showModal()
+}
+
+function openSheet(ctx,type,title,mode,viewId,defaults){
   const dialog=node('dialog','rf-sheet')
-  const close=btn('',()=>leave(),'bare rf-close')
+  const close=btn('',cancelOrClose,'bare rf-close')
   close.setAttribute('aria-label','Close record')
   close.append(icon('close'))
   const heading=node('h2','',title)
@@ -321,13 +332,25 @@ function openSheet(ctx,type,title,mode){
   const actions=node('div','rf-actions')
   const headline=node('div','rf-headline',heading)
   const headingArea=node('div','rf-head-content',node('div','rf-type',icon(type),mode),headline)
-  const form=node('form','rf-shell',node('div','rf-head',headingArea,close),
-    body,node('div','rf-bottom',feedback,actions))
+  const head=node('div','rf-head',headingArea,close)
+  const form=node('form','rf-shell',head,feedback,body,node('div','rf-bottom',actions))
   form.autocomplete='off'
   form.method='post'
   form.onsubmit=e=>e.preventDefault()
   dialog.append(form)
-  let dirty=false, busy=false, reviewing=false, activeEditor=null
+  const view={...defaults.view}
+  const origin=defaults.returnTo
+  const returnToOrigin=origin?()=>{
+    const {kind,id,...options}=origin
+    ctx.open(kind,id,options)
+  }:null
+  function position(){
+    const state={scrollTop:body.scrollTop||0}
+    if(Object.keys(view).length)state.view=view
+    if(defaults.enrollment_id)state.enrollment_id=defaults.enrollment_id
+    return state
+  }
+  let dirty=false, busy=false, reviewing=false, cancelCurrent=null
   function dismiss(){
     dialog.close()
     dialog.remove()
@@ -336,63 +359,70 @@ function openSheet(ctx,type,title,mode){
   function protect(next){
     if(busy)return
     if(!dirty)return next()
-    const question=node('dialog','rf-question')
-    question.setAttribute('aria-label','Discard unsaved changes?')
-    question.append(node('h3','','Discard unsaved changes?'),
-      node('p','','Your changes to this record have not been saved.'),
-      node('div','rf-actions',btn('Keep editing',()=>question.close(),''),btn('Discard changes',()=>{question.close();next()},'danger')))
-    question.onclose=()=>question.remove()
-    document.body.append(question)
-    question.showModal()
+    confirmDiscard(next)
   }
-  dialog.oncancel=e=>{e.preventDefault();if(activeEditor)protect(activeEditor.clear);else leave()}
+  function cancelOrClose(){
+    if(busy)return
+    if(cancelCurrent)cancelCurrent()
+    else leave(returnToOrigin)
+  }
+  dialog.oncancel=e=>{e.preventDefault();cancelOrClose()}
   dialog.onclick=e=>{
+    if(e.target!==dialog)return
     const r=dialog.getBoundingClientRect()
-    if(e.target===dialog && (e.clientX<r.left || e.clientX>r.right))leave()
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)cancelOrClose()
   }
   dialog.onclose=()=>dialog.remove()
   function dirtyForm(){
+    if(!cancelCurrent)return
     dirty=true
     feedback.textContent=''
   }
   form.oninput=dirtyForm
   form.onchange=dirtyForm
   function go(...args){leave(()=>ctx.open(...args))}
-  function buttonFor(label,t,id,defaults,cls='small'){return btn(label,()=>go(t,id,defaults),cls)}
+  function buttonFor(label,t,id,options,cls='small'){
+    return btn(label,()=>{
+      const editing=!id||t==='promote'||options?.edit||options?.addContract
+      const returnTo=viewId?{kind:type,id:viewId,...position()}:origin
+      go(t,id,editing&&returnTo?{...options,returnTo}:options)
+    },cls)
+  }
   function inline(trigger,build,id){
-    if(busy||activeEditor)return
-    const scroll=body.scrollTop
+    if(busy||cancelCurrent)return
+    const prior=position()
     const slots=editSlots()
     const editor=build(slots)
-    form.className='rf-shell rf-editing'
     body.scrollTop=0
     slots.replace(actions)
     function clear(){
       if(busy)return
       slots.restore()
       form.className='rf-shell'
-      body.scrollTop=scroll
-      activeEditor=null
+      head.replaceChildren(headingArea,close)
+      cancelCurrent=null
       feedback.textContent=''
       dirty=false
       form.onsubmit=e=>e.preventDefault()
+      body.scrollTop=prior.scrollTop
       trigger.focus({preventScroll:true})
     }
-    activeEditor={clear}
-    bind('Save',editor.read,null,null,{clear,reopen:()=>ctx.open(type,id,editor.options())})
+    bind('Save',editor.read,null,null,{clear,reopen:()=>ctx.open(type,id,{...prior,...editor.options()})})
     editor.focus.focus({preventScroll:true})
   }
   function bind(label,read,review,back,editor){
     const cancel=btn('Cancel',null,'')
     const submit=node('button','primary',review?'Review donation':label)
     submit.type='submit'
-    actions.append(cancel,submit)
+    form.className='rf-shell rf-editing'
+    head.replaceChildren(headingArea,node('div','rf-actions',cancel,submit))
+    const resume=returnToOrigin||back
     const screen=review?node('div','rf-review'):null
     if(screen){
       screen.hidden=true
       body.after(screen)
     }
-    let lastRequest='',key
+    let lastRequest='',key,editScroll=0
     function edit(){
       reviewing=false
       screen.hidden=true
@@ -400,9 +430,11 @@ function openSheet(ctx,type,title,mode){
       submit.textContent='Review donation'
       cancel.textContent='Cancel'
       feedback.textContent=''
-      body.focus()
+      body.scrollTop=editScroll
+      submit.focus({preventScroll:true})
     }
-    cancel.onclick=()=>editor?editor.clear():reviewing?edit():leave(back)
+    cancelCurrent=()=>editor?protect(editor.clear):reviewing?edit():leave(resume)
+    cancel.onclick=cancelOrClose
     form.onsubmit=async e=>{
       e.preventDefault()
       if(busy)return
@@ -410,8 +442,10 @@ function openSheet(ctx,type,title,mode){
       try{
         const payload=read()
         if(review&&!reviewing){
+          editScroll=body.scrollTop
           screen.replaceChildren(review(payload))
           screen.hidden=false
+          screen.scrollTop=0
           body.hidden=true
           reviewing=true
           submit.textContent=label
@@ -432,7 +466,8 @@ function openSheet(ctx,type,title,mode){
         await ctx.save(type,{...payload,idempotency_key:key})
         dirty=false
         dismiss()
-        editor?.reopen()
+        if(editor)editor.reopen()
+        else resume?.()
       }catch(error){
         feedback.textContent=error?.message||'Unable to save. Check the record and try again.'
       }finally{
@@ -450,8 +485,9 @@ function openSheet(ctx,type,title,mode){
     document.body.append(dialog)
     dialog.showModal()
     heading.focus({preventScroll:true})
+    body.scrollTop=defaults.scrollTop||0
   }
-  return {body,headline,actions,bind,inline,present,go,buttonFor,leave,headingArea}
+  return {body,headline,actions,bind,inline,present,go,buttonFor,cancelOrClose,headingArea,view}
 }
 
 /* Keep the original nodes, event handlers and scroll position on Cancel. */
@@ -485,7 +521,7 @@ function sectionPencil(label,run){
 
 /* Keep history within reach when an imported note spans several pages.
    Only the displayed copy is shortened. The editor always uses the original. */
-export function profileNote(text){
+export function profileNote(text,view={}){
   if(!text?.trim())return null
   const lines=text.split(/\r\n?|\n/)
   const copy=node('div','rf-note-copy',text)
@@ -493,9 +529,9 @@ export function profileNote(text){
   if(lines.length<=4&&first.length<=260)return copy
   const short=first.slice(0,260).join('').trimEnd()+'…'
   copy.id='rf-note-'+(++serial)
-  let expanded=false
+  let expanded=!!view.note
   const toggle=btn('Read full note',()=>{
-    expanded=!expanded
+    view.note=expanded=!expanded
     render()
     if(expanded)copy.scrollIntoView?.({block:'start'})
     else toggle.scrollIntoView?.({block:'nearest'})
@@ -548,7 +584,7 @@ function profileFields(c,s,type,r,review,ageInHeader=false){
     detail('occupation','Occupation')
     detail('affiliation','Affiliation')
   }
-  detail('notes','Notes',profileNote(r.notes))
+  detail('notes','Notes',profileNote(r.notes,s.view))
   const title='Contact'
   const section=node('section','rf-block rf-details')
   const header=sectionTitle(title)
@@ -907,7 +943,8 @@ function administration(c,s,record,contracts,active,selectedId){
     const title=others.some(e=>e.start_on>c.today)?'Other contracts':'Previous contracts'
     const summary=node('summary','',title+' ('+others.length+')',icon('next'))
     const list=node('details','rf-past',summary)
-    list.open=others.some(e=>e.id===selectedId)
+    list.open=s.view.contracts??others.some(e=>e.id===selectedId)
+    list.ontoggle=()=>{s.view.contracts=list.open}
     for(const e of others){
       const row=node('div','rf-previous',node('strong','',programNames[e.program]),coverageDates(e))
       const study=together(e.school,e.field_of_study,e.study_year,e.gpa!=null?'GPA '+e.gpa:null)
@@ -941,7 +978,7 @@ function nextCoverage(c,active,sponsorships){
 
 /* New records start in the section header. The disclosure stays below the
    rows it controls and keeps its focus when the history is collapsed. */
-function profileHistory(title,rows,empty,action,build,keep=()=>false,unit=''){
+function profileHistory(view,title,rows,empty,action,build,keep=()=>false,unit=''){
   const header=sectionTitle(title,action)
   const list=node('div','rf-period-list')
   const section=node('section','rf-block rf-history rf-periods',header,list)
@@ -951,9 +988,9 @@ function profileHistory(title,rows,empty,action,build,keep=()=>false,unit=''){
   }
   const compact=rows.map((row,i)=>i<3||keep(row))
   const hidden=compact.filter(show=>!show).length
-  let expanded=hidden<2
+  let expanded=hidden<2||!!view.donations
   const toggle=btn('',()=>{
-    expanded=!expanded
+    view.donations=expanded=!expanded
     const firstNew=render()
     const target=firstNew||toggle
     target.focus({preventScroll:true})
@@ -1064,7 +1101,7 @@ function cycleHistory(c,s,entries,action,empty,donorView=true){
   }
   const hidden=cycles.filter(e=>!e.compact).length
   const last=cycles.findLastIndex(e=>e.compact)
-  let all=false,byParty=false
+  let {all=false,byParty=false}=s.view
   const track=node('span','rf-track')
   track.setAttribute('aria-hidden','true')
   const cycleLabel=node('span','','By cycle'),partyLabel=node('span','','By '+party.toLowerCase())
@@ -1073,7 +1110,7 @@ function cycleHistory(c,s,entries,action,empty,donorView=true){
   const toggle=btn(cycleLabel,event=>{
     const next=event?.target===partyLabel?true:event?.target===cycleLabel?false:!byParty
     if(next===byParty)return
-    byParty=next
+    s.view.byParty=byParty=next
     render()
   },'rf-switch')
   toggle.append(track,partyLabel)
@@ -1085,7 +1122,7 @@ function cycleHistory(c,s,entries,action,empty,donorView=true){
   header.append(toggle)
   if(action)header.append(action)
   const more=btn('',()=>{
-    all=!all
+    s.view.all=all=!all
     const first=render()
     const focus=first||more
     focus.focus({preventScroll:true})
@@ -1115,13 +1152,15 @@ function cycleHistory(c,s,entries,action,empty,donorView=true){
     return period
   }
   function disclosure(state,button,panel){
+    const key=state.r?'cycle:'+state.r.id:'party:'+state.id
+    state.expanded=s.view[key]??state.expanded
     panel.id='rf-shares-'+(++serial)
     button.setAttribute('aria-controls',panel.id)
     function update(){
       button.setAttribute('aria-expanded',String(state.expanded))
       panel.hidden=!state.expanded
     }
-    button.onclick=()=>{state.expanded=!state.expanded;update()}
+    button.onclick=()=>{s.view[key]=state.expanded=!state.expanded;update()}
     update()
   }
   function cycleRow(entry){
@@ -1266,7 +1305,7 @@ function profile(c,s,type,record,defaults){
     profileFields(c,s,type,record)
     body.append(cycleHistory(c,s,promises,canEdit&&shortcut('Add sponsorship','sponsorship',{donor_id:record.id}),
       'No sponsorships for this donor.'))
-    body.append(profileHistory('Donations',gifts,'No donations recorded.',
+    body.append(profileHistory(s.view,'Donations',gifts,'No donations recorded.',
       canPay&&shortcut('Record donation','donation',{donor_id:record.id}),
       (g,prior,list)=>{
         if(!prior)list.append(node('div','rf-receipt rf-receipt-header',
@@ -1350,7 +1389,7 @@ function profile(c,s,type,record,defaults){
     body.append(entries)
     if(canPay)actions.append(buttonFor('Record donation','donation',null,{donor_id:record.donor_id},'primary'))
   }
-  if(!actions.childElementCount&&type!=='donor'&&type!=='beneficiary')actions.append(btn('Done',()=>s.leave(),'primary'))
+  if(!actions.childElementCount&&type!=='donor'&&type!=='beneficiary')actions.append(btn('Done',s.cancelOrClose,'primary'))
 }
 
 const versionOf=r=>r?{id:r.id,version:r.version}:{}
@@ -1439,7 +1478,7 @@ function contactForm(c,s,type,opts){
     identity.append(company.rfWrap,pair(legacy_id,qbid))
     contact.append(shared.notes.rfWrap)
     s.body.append(contact)
-    s.bind('Add donor',()=>({...common(),...fieldsOf({company,legacy_id,qbid})}))
+    s.bind('Create',()=>({...common(),...fieldsOf({company,legacy_id,qbid})}))
     return
   }
   const program=choice('Program',Object.entries(programNames),opts.program||'orphan')
@@ -1463,7 +1502,7 @@ function contactForm(c,s,type,opts){
   identity.append(program.rfWrap,dob.rfWrap,family)
   adapt()
   s.body.append(contact,block('Administration',directory.assignments,dates.view,study))
-  s.bind('Add beneficiary',()=>{
+  s.bind('Create',()=>{
     const isFamily=program.value==='family'
     const period=dates.read()
     return {...common(),...period,...directory.read(),program:program.value,
@@ -1497,7 +1536,7 @@ function promoteForm(c,s,r,opts){
 
 function blocked(s,reason,action){
   s.body.append(node('p','rf-caution',reason))
-  s.actions.append(btn('Close',()=>s.leave(),''))
+  s.actions.append(btn('Close',s.cancelOrClose,''))
   if(action)s.actions.append(action)
 }
 function sponsorshipForm(c,s,r,opts){
@@ -1576,7 +1615,7 @@ function sponsorshipForm(c,s,r,opts){
   }
   co(!!(existing[1]||opts.co_donor_id))
   s.body.append(prime.view,second.view,node('div','rf-row-actions',toggle))
-  s.bind(r?'Save changes':renew?'Renew sponsorship':'Add sponsorship',()=>{
+  s.bind(r?'Save':renew?'Renew sponsorship':'Create',()=>{
     const enrollment_id=participant.selectedID(), contract=c.contract.get(enrollment_id)
     const period=dates.read()
     const clash=c.d.sponsorships.find(other=>other.id!==r?.id&&other.beneficiary_id===contract.beneficiary_id&&other.start_on<=period.end_on&&other.end_on>=period.start_on)
@@ -1599,7 +1638,7 @@ function donationForm(c,s,opts){
   const date=field('Received on',opts.received_on||c.today,'date',{required:true,max:c.today})
   const reference=textField('Reference',opts.reference,500)
   const lines=node('div','rf-splits'), rows=[]
-  const due=node('strong','rf-total'), split=btn('+ Split donation',()=>{if(rows.length<100){addLine();mark()}})
+  const due=node('strong','rf-total'), split=btn('+ Split donation',()=>{if(rows.length<100){addLine();mark()}},'rf-split-add')
   function mark(){lines.dispatchEvent(new Event('change',{bubbles:true}))}
   function pledgeLabel(p){
     const sp=c.sponsor.get(p.sponsorship_id)
@@ -1718,7 +1757,7 @@ export function openRecord(ctx,type,id=null,defaults={}){
   const program=show&&type==='beneficiary'?currentContract(c.contractsFor(id),c.today)?.program||r.legacy_program:
     show&&type==='sponsorship'?c.contract.get(r.enrollment_id)?.program:null
   const label=programNames[program]?names[type]+': '+programNames[program]:names[type]
-  const sheet=openSheet(ctx,type,title||names[type],show?label:ctx.org.name)
+  const sheet=openSheet(ctx,type,title||names[type],show?label:ctx.org.name,show?id:null,defaults)
   if(id&&!r)blocked(sheet,'This record is no longer available. Refresh the organization.')
   else if(show)profile(c,sheet,type,r,defaults)
   else if(type==='donation'&&(r||!c.canPay))blocked(sheet,'Only the site owner, admin or treasurer can record new donations.')

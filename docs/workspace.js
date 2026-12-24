@@ -1,7 +1,7 @@
-import {openAssignments,symbol} from './assignments.js?v=drawer13'
-import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=drawer13'
+import {openAssignments,symbol} from './assignments.js?v=drawer14'
+import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=drawer14'
 import {records,reviewLegacy,directoryRecords,assignCities} from './connection.js?v=cycles5'
-import {openRecord,contractLabels,contractFlags,contractBand} from './record-forms.js?v=drawer13'
+import {openRecord,contractLabels,contractFlags,contractBand} from './record-forms.js?v=drawer14'
 import {tables,labels,ageLimits,sum,localDay,anniversary,summarize,dateShortcuts,hasNotes,changeProgram,filterCounts,filterRows,sortRows,share,csv} from './ledger.js?v=stripes9'
 import {renewalReview,rolloverReview} from './renewals.js?v=stripes9'
 
@@ -288,6 +288,8 @@ export function mountWorkspace(root,org,back){
   }
   async function load(note='',afterSave=false,changed=''){
     hint.hide()
+    const grid=afterSave&&results.querySelector?.('.grid-scroll')
+    const scroll=grid&&{top:grid.scrollTop,left:grid.scrollLeft}
     const current=++generation
     if(!afterSave||changed==='assignments')chosen.clear()
     const stale=()=>stopped||current!==generation
@@ -338,6 +340,7 @@ export function mountWorkspace(root,org,back){
       tell(note)
       render()
       tablePanel.hidden=false
+      if(scroll)results.querySelector('.grid-scroll')?.scrollTo(scroll)
     }catch(e){
       if(stale())return
       data=index=null

@@ -1,5 +1,5 @@
-import {openAssignments,cityTags,symbol} from './assignments.js?v=drawer13'
-import {editSlots,profileNote} from './record-forms.js?v=drawer13'
+import {openAssignments,cityTags,symbol} from './assignments.js?v=drawer14'
+import {confirmDiscard,editSlots,profileNote} from './record-forms.js?v=drawer14'
 
 /* Shared directory data is scoped to the open organization. A manager is
    a field contact. Editing a contact never changes sign-in permissions. */
@@ -124,38 +124,46 @@ export function openDirectory(ctx,kind,id=null,options={}){
   const body=element('div','rf-body')
   const error=element('div','rf-feedback')
   error.setAttribute('role','alert')
+  const impact=element('p','rf-caution')
+  impact.setAttribute('role','alert')
+  impact.hidden=true
   const actions=element('div','rf-actions')
   let busy=false,dirty=false,editor=null
+  let counter,newCity
   function dismiss(){dialog.close();dialog.remove()}
-  function leave(next){
+  function protect(next){
     if(busy)return
-    if(dirty){
-      const question=element('dialog','rf-question')
-      question.setAttribute('aria-label','Discard changes?')
-      question.append(element('h3','','Discard unsaved changes?'),element('div','actions',
-        action('Keep editing',()=>question.close()),action('Discard',()=>{question.close();dirty=false;leave(next)},'danger')))
-      question.onclose=()=>question.remove()
-      document.body.append(question)
-      question.showModal()
-      return
-    }
+    if(dirty)confirmDiscard(next)
+    else next()
+  }
+  function leave(next){protect(()=>{dismiss();next?.()})}
+  function requestCancel(){protect(editor?editor.cancel:dismiss)}
+  function finish(saved){
+    const scrollTop=editor?.scrollTop??body.scrollTop
     dismiss()
-    next?.()
+    if(options.returnTo){
+      const {kind,id,...state}=options.returnTo
+      ctx.open(kind,id,state)
+    }else if(saved?.id)ctx.open(kind,saved.id,{scrollTop})
   }
   const close=action(glyph('M6 6l12 12M18 6 6 18'),()=>leave(),'bare rf-close')
   close.setAttribute('aria-label','Close '+singular)
-  const head=element('div','rf-head',element('div','rf-head-content',
-    element('div','rf-type',def.title+(item.archived?' · Archived':'')),top),close)
-  const bottom=element('div','rf-bottom',error,actions)
-  const form=element('form','rf-shell',head,body,bottom)
+  const content=element('div','rf-head-content',element('div','rf-type',def.title+(item.archived?' · Archived':'')),top)
+  const head=element('div','rf-head',content,close)
+  const bottom=element('div','rf-bottom',actions)
+  const form=element('form','rf-shell',head,error,impact,body,bottom)
   form.method='post'
   form.autocomplete='off'
   form.onsubmit=event=>event.preventDefault()
   dialog.append(form)
   dialog.oncancel=event=>{
     event.preventDefault()
-    if(id&&editor&&!dirty)editor.cancel()
-    else leave()
+    requestCancel()
+  }
+  dialog.onclick=event=>{
+    if(event.target!==dialog)return
+    const r=dialog.getBoundingClientRect()
+    if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)requestCancel()
   }
   dialog.onclose=()=>dialog.remove()
   async function save(payload){
@@ -166,8 +174,7 @@ export function openDirectory(ctx,kind,id=null,options={}){
     dialog.firstElementChild.inert=true
     try{
       const saved=await ctx.save(kind,{...payload,...(id?{id,version:item.version}:{})})
-      dismiss()
-      if(saved?.id)ctx.open(kind,saved.id)
+      finish(saved)
     }catch(e){
       error.textContent=e.message||'Could not save changes.'
     }finally{
@@ -193,6 +200,7 @@ export function openDirectory(ctx,kind,id=null,options={}){
   const cells={}
   function startEdit(){
     if(busy||!editable||editor)return
+    const scrollTop=body.scrollTop||0
     const slots=editSlots()
     const controls={}
     for(const key of ['name',...destinations,...contact,'legacy_id']){
@@ -203,11 +211,9 @@ export function openDirectory(ctx,kind,id=null,options={}){
       else if(key==='name')slots.name(top,control,label)
       else slots.value(cells[key],control,label)
     }
-    const impact=element('p','rf-caution')
-    impact.hidden=true
     const cancel=()=>{
       if(busy)return
-      if(!id){leave();return}
+      if(!id||options.returnTo){finish();return}
       slots.restore()
       form.className='rf-shell'
       form.onsubmit=event=>event.preventDefault()
@@ -215,20 +221,26 @@ export function openDirectory(ctx,kind,id=null,options={}){
       dirty=false
       editor=null
       error.textContent=''
+      impact.hidden=true
+      counter.hidden=false
+      body.scrollTop=scrollTop
       top.lastElementChild.focus({preventScroll:true})
     }
-    editor={cancel}
+    editor={cancel,scrollTop}
     form.className='rf-shell rf-editing'
-    const submit=element('button','primary',id?'Save':'Add '+singular)
+    if(counter)counter.hidden=true
+    error.textContent=''
+    const label=id?'Save':'Create'
+    const submit=element('button','primary',label)
     submit.type='submit'
     form.oninput=form.onchange=()=>{
       dirty=true
       impact.hidden=true
-      submit.textContent=id?'Save':'Add '+singular
+      submit.textContent=label
       error.textContent=''
     }
-    slots.replace(bottom,error,impact,actions)
-    slots.replace(actions,action('Cancel',cancel,''),submit)
+    slots.replace(bottom)
+    slots.replace(head,content,element('div','rf-actions',action('Cancel',requestCancel,''),submit))
     form.onsubmit=event=>{
       event.preventDefault()
       if(busy)return
@@ -253,6 +265,7 @@ export function openDirectory(ctx,kind,id=null,options={}){
       }
       return save(patch)
     }
+    body.scrollTop=0
     controls.name.focus({preventScroll:true})
   }
   function factsBlock(title,keys){
@@ -280,7 +293,7 @@ export function openDirectory(ctx,kind,id=null,options={}){
   const contact=['phone','email','address','notes']
   if(id){
     if(editable)top.append(editPencil('Edit '+singular,startEdit))
-    const counter=action('View '+people.length.toLocaleString('en-CA')+' '+(people.length===1?'beneficiary':'beneficiaries'),
+    counter=action('View '+people.length.toLocaleString('en-CA')+' '+(people.length===1?'beneficiary':'beneficiaries'),
       ()=>leave(()=>ctx.showLinked(kind,id)),'dir-counter')
     counter.disabled=!people.length
     counter.append(symbol('right'))
@@ -300,7 +313,13 @@ export function openDirectory(ctx,kind,id=null,options={}){
       const links=element('section','rf-block city-links',title)
       if(cities.length)links.append(cityTags(cities,cityId=>leave(()=>ctx.open('city',cityId))))
       else links.append(element('p','rf-empty','No cities assigned.'))
-      if(editable)links.append(action('+ New city',()=>leave(()=>ctx.open('city',null,{[def.ref]:id})),'small dir-add'))
+      if(editable){
+        newCity=action('+ New city',()=>{
+          const returnTo={kind,id,scrollTop:body.scrollTop||0,focus:'new-city'}
+          leave(()=>ctx.open('city',null,{[def.ref]:id,returnTo}))
+        },'small dir-add')
+        links.append(newCity)
+      }
       body.append(links)
     }
     if(canEdit&&(item.archived||(!people.length&&!cities.length)))
@@ -311,6 +330,9 @@ export function openDirectory(ctx,kind,id=null,options={}){
   }
   document.body.append(dialog)
   dialog.showModal()
+  body.scrollTop=options.scrollTop||0
   if(!id||(editable&&options.edit))startEdit()
+  else if(newCity&&options.focus==='new-city')newCity.focus({preventScroll:true})
+  else if(editable&&options.scrollTop!=null)top.lastElementChild.focus({preventScroll:true})
   else heading.focus({preventScroll:true})
 }

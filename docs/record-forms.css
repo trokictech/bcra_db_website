@@ -23,11 +23,14 @@ dialog.rf-sheet::backdrop{background:#13272e52;backdrop-filter:blur(3px)}
 .rf-head button.rf-close{height:36px;width:36px;flex:none;border:0;border-radius:11px;background:var(--rf-soft);color:var(--muted)}
 .rf-head button.rf-close:hover:enabled{color:var(--ink);background:#edf1f3}
 .rf-body,.rf-review{flex:auto;min-height:0;padding:0 var(--rf-pad) 26px;overflow:auto;overscroll-behavior:contain;scroll-padding-block:18px}
-.rf-bottom{box-shadow:0 -6px 22px #16232f08;padding:16px var(--rf-pad) max(16px,env(safe-area-inset-bottom));background:var(--paper)}
+.rf-bottom{padding:10px var(--rf-pad) max(14px,env(safe-area-inset-bottom));background:var(--paper)}
 .rf-feedback:empty,.rf-advice:empty,.rf-hint:empty,.rf-note:empty,.rf-chips:empty{display:none}
 .rf-feedback:not(:empty){font-size:.88rem;line-height:1.5;color:var(--red);background:#ffefea;border-radius:9px;padding:10px 14px;margin-bottom:12px;overflow-wrap:anywhere}
 .rf-actions{justify-content:flex-end;flex-wrap:wrap}
-.rf-actions button{min-height:42px}
+.rf-editing>.rf-head{align-items:center;flex-wrap:wrap}
+.rf-editing .rf-head-content{flex:1 1 192px;display:block}
+.rf-head>.rf-actions{margin-left:auto;flex:none;gap:8px;max-width:100%}
+.rf-head:has(.rf-edit-name)>.rf-actions{align-self:flex-end;margin-bottom:6px}
 .rf-between,.rf-row-actions,.rf-chips{flex-wrap:wrap}
 .rf-row-actions{margin-top:14px}
 .rf-block{padding-top:20px}
@@ -117,7 +120,7 @@ button.rf-chip{font-size:.78rem;color:var(--green);font-weight:500;background:#e
 
 /* The directory uses a header action. Profiles use section actions. */
 .rf-head-content{flex:1}
-.rf-head-content:has(.rf-avatar){
+.rf-shell:not(.rf-editing) .rf-head-content:has(.rf-avatar){
   display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:center
 }
 .rf-head-content:has(.rf-avatar) .rf-headline{grid-column:1}
@@ -162,7 +165,9 @@ button.rf-pencil svg{width:16px;height:16px}
 .rf-field.rf-edit-name{width:100%;margin-top:8px}
 .rf-edit-name input{font-family:inherit;font-size:1.15rem;font-weight:650;letter-spacing:-.02em;height:45px}
 .rf-body>.rf-block:empty{display:none}
-.rf-bottom>.rf-caution{margin:0 0 14px}
+.rf-shell>:is(.rf-feedback:not(:empty),.rf-caution){
+  margin:0 var(--rf-pad) 12px;max-height:25dvh;overflow:auto;flex-shrink:0
+}
 
 button.rf-related{
   display:inline-flex;align-items:center;gap:5px;max-width:100%;background:none;border:0;border-radius:4px;padding:0;min-height:0;color:var(--green);font:inherit;
@@ -189,7 +194,7 @@ button.rf-note-toggle:hover:enabled{background:none;text-decoration:underline;te
   .rf-sheet .rf-editing .rf-contact>div,.rf-sheet .rf-contact>[data-field=email]{flex-basis:100%}
   .rf-edit-value :is(input,select,textarea){font-size:1rem}
 }
-.rf-bottom:has(>.rf-feedback:empty):has(>.rf-actions:empty){display:none}
+.rf-editing>.rf-bottom,.rf-bottom:empty,.rf-bottom:has(>.rf-actions:only-child:empty){display:none}
 
 
 /* Shared record, directory and form hierarchy. */
@@ -343,9 +348,17 @@ button.rf-note-toggle:hover:enabled{background:none;text-decoration:underline;te
 /* Actions use compact capitals. Names, dates and monetary values keep their
    natural case even when they link to another record. */
 .rf-sheet :is(button.rf-promote,button.rf-add-contract,button.rf-add,button.rf-period-toggle,button.rf-note-toggle,
-  .rf-past summary,.rf-actions button,.rf-row-actions button,button.rf-more,button.dir-add,button.dir-manage),
+  .rf-past summary,.rf-actions button,.rf-row-actions button,.rf-split-size button,button.rf-split-add,button.rf-more,button.dir-add,button.dir-manage),
 .rf-question .rf-actions button{
   font-size:11px;letter-spacing:.065em;text-transform:uppercase;font-weight:700;line-height:16px
+}
+.rf-sheet :is(.rf-actions,.rf-row-actions,.rf-split-size) button,.rf-sheet button.rf-split-add,.rf-question .rf-actions button{
+  min-height:32px;padding:6px 12px;border-radius:7px;letter-spacing:.045em
+}
+.rf-head .rf-actions button{flex:none;white-space:nowrap}
+@media(pointer:coarse){
+  .rf-sheet :is(.rf-actions,.rf-row-actions,.rf-split-size) button,.rf-sheet button.rf-split-add,.rf-question .rf-actions button{min-height:44px}
+  .rf-head:has(.rf-edit-name)>.rf-actions{margin-bottom:0}
 }
 .rf-sheet .rf-body>.rf-cycles>.rf-between:has(.rf-switch){
   display:grid;grid-template-columns:auto 1fr auto;column-gap:8px;align-items:center;
