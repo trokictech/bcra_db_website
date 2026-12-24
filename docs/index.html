@@ -6,20 +6,20 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex, nofollow, noarchive">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#103e36">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color">
   <title>BCRA Donation Manager</title>
+  <script src="./appearance.js?v=palette1"></script>
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./manrope.css?v=cycles5">
-  <link rel="stylesheet" href="./style.css?v=directory1">
-  <link rel="stylesheet" href="./workspace.css?v=stripes9">
-  <link rel="stylesheet" href="./record-forms.css?v=drawer14">
-  <script type="module" src="./ui.js?v=drawer14"></script>
+  <link rel="stylesheet" href="./style.css?v=palette1">
+  <script type="module" src="./ui.js?v=palette1"></script>
 </head>
 <body>
   <main id="access">
     <div class="cover">
       <div class="brand"><img src="./mark.svg" width="67" height="40" alt="">BCRA</div>
+      <div class="appearance"></div>
       <div class="identity">
         <p>Bosnian Canadian Relief Association</p>
         <h1>Donation <em>Manager</em></h1>
@@ -54,7 +54,12 @@
     <header>
       <div class="bar frame">
         <div class="brand"><img src="./mark.svg" width="53" height="32" alt="">BCRA<span>Donation Manager</span></div>
-        <div class="account"><span id="identity"></span><button id="settings" hidden type="button" title="Organization settings" aria-label="Organization settings" data-icon="settings"></button><button id="exit"><span data-icon="exit"></span>Sign out</button></div>
+        <div class="account">
+          <span id="identity"></span>
+          <div class="appearance"></div>
+          <button id="settings" hidden type="button" title="Organization settings" aria-label="Organization settings" data-icon="settings"></button>
+          <button id="exit" aria-label="Sign out" title="Sign out"><span data-icon="exit"></span><span class="exit-label">Sign out</span></button>
+        </div>
       </div>
     </header>
     <main class="frame shell">

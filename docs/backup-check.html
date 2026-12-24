@@ -4,15 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
   <meta name="robots" content="noindex,nofollow">
   <title>BCRA · Check a desktop backup</title>
-  <link rel="stylesheet" href="./style.css">
-  <link rel="stylesheet" href="./backup-check.css">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color">
+  <script src="./appearance.js?v=palette1"></script>
+  <link rel="stylesheet" href="./manrope.css?v=cycles5">
+  <link rel="stylesheet" href="./style.css?v=palette1">
   <script type="module" src="./backup-check.js?v=cycles5"></script>
 </head>
-<body>
-  <header><div class="frame bar"><div class="brand"><img src="./mark.svg" alt="" width="52" height="30">BCRA <span>Donation Manager</span></div></div></header>
+<body class="backup-check">
+  <header><div class="frame bar"><div class="brand"><img src="./mark.svg" alt="" width="52" height="30">BCRA <span>Donation Manager</span></div><div class="appearance"></div></div></header>
   <main class="frame shell">
     <h1>Check a desktop backup</h1>
     <p>This page counts records on this device. It has no database connection and cannot save or upload a backup.</p>

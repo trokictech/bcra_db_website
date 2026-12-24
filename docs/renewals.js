@@ -231,7 +231,7 @@ export async function rolloverReview(ctx,afterSave,previous=null,request=rollove
   modal.setAttribute('aria-label','Roll over cycle')
   const scope={org_id:org.id,as_of:localDay(),timezone:Intl.DateTimeFormat().resolvedOptions().timeZone}
   const title=el('h2','','Roll over cycle')
-  const close=button('Cancel','small',()=>modal.close())
+  const close=button('Cancel','cancel',()=>modal.close())
   const message=el('div','cycle-message','Checking current sponsorships…')
   message.setAttribute('role','status')
   const content=el('div','cycle-body')
@@ -427,6 +427,7 @@ export async function rolloverReview(ctx,afterSave,previous=null,request=rollove
         title.textContent='Cycle updated'
         download.textContent='Export results'
         message.textContent=result.renewed+' renewed · '+result.added_co+' co-sponsor'+(result.added_co===1?'':'s')+' added · '+(result.manual_ended+result.age_ended)+' ended · '+result.pledges_added+' new pledge'+(result.pledges_added===1?'':'s')
+        close.className=close.className.replace('cancel','primary')
         close.textContent='Done'
         content.replaceChildren(summary,grid)
         footer.replaceChildren(message,download,close)

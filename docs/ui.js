@@ -1,6 +1,6 @@
-import {openLegacy} from './history.js?v=cycles5'
+import {openLegacy} from './history.js?v=palette1'
 import {login, logout, call, resume, site, finishInvite, sendInvite} from './connection.js?v=cycles5'
-import {mountWorkspace} from './workspace.js?v=drawer14'
+import {mountWorkspace} from './workspace.js?v=palette1'
 
 const $ = id => document.getElementById(id)
 const roles = {admin:'Admin', treasurer:'Treasurer', staff:'Staff', owner:'Site owner', none:'No access', revoke:'No access'}
@@ -297,7 +297,7 @@ async function guard(ctx,action){
 }
 function operation(ctx,submitText,fn,danger=false){
   const f=el('form')
-  const actions=el('div','actions',button('Cancel','',()=>ctx.d.close()),el('button',danger?'danger':'primary',submitText))
+  const actions=el('div','actions',button('Cancel','cancel',()=>ctx.d.close()),el('button',danger?'danger':'primary',submitText))
   f.append(actions)
   f.onsubmit=e=>{e.preventDefault();guard(ctx,fn)}
   ctx.body.append(f)
@@ -375,7 +375,7 @@ function showPeople(org){
     const choice=roleSelect(role,canAppoint)
     choice.setAttribute('aria-label','Role for '+email)
     const initial=choice.value
-    const edit=button('Save','small',()=>{
+    const edit=button('Save','primary',()=>{
       const desired=choice.value
       choice.value=initial
       choice.onchange()

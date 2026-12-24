@@ -17,7 +17,7 @@ export function openLegacy(org,done){
   d.setAttribute('aria-labelledby','history-title')
   const title=el('h2','','Import BCRA history')
   title.id='history-title'
-  const cancel=el('button','','Cancel')
+  const cancel=el('button','cancel','Cancel')
   const apply=el('button','primary','Check backup')
   const summary=el('div')
   const note=el('div')

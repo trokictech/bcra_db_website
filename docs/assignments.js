@@ -111,7 +111,7 @@ export function openAssignments(ctx,{kind,record,selected=[],onSaved}={}){
   note.setAttribute('role','status')
   const error=node('div','rf-feedback')
   error.setAttribute('role','alert')
-  const cancel=button('Cancel','',()=>review?mode(false):dismiss())
+  const cancel=button('Cancel','cancel',()=>review?mode(false):dismiss())
   const next=button('Review changes','primary',()=>review?save():mode(true))
   const footer=node('div','ac-bottom',error,note,node('div','ac-buttons',cancel,next))
   const shell=node('div','ac-shell',lead,body,preview,footer)

@@ -1,9 +1,9 @@
-import {openAssignments,symbol} from './assignments.js?v=drawer14'
-import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=drawer14'
+import {openAssignments,symbol} from './assignments.js?v=palette1'
+import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=palette1'
 import {records,reviewLegacy,directoryRecords,assignCities} from './connection.js?v=cycles5'
-import {openRecord,contractLabels,contractFlags,contractBand} from './record-forms.js?v=drawer14'
+import {openRecord,contractLabels,contractFlags,contractBand} from './record-forms.js?v=palette1'
 import {tables,labels,ageLimits,sum,localDay,anniversary,summarize,dateShortcuts,hasNotes,changeProgram,filterCounts,filterRows,sortRows,share,csv} from './ledger.js?v=stripes9'
-import {renewalReview,rolloverReview} from './renewals.js?v=stripes9'
+import {renewalReview,rolloverReview} from './renewals.js?v=palette1'
 
 const views={
   sponsorship:['Sponsorships','New sponsorship','name program primary secondary start end period total paid due status','end',-1],
@@ -236,12 +236,72 @@ function columnsFor(type,program){
 function columnLabel(type,key){
   return key==='end'&&agreementView(type)?'Sponsorship period':heading(type,key)
 }
+function sortDetails(type,key,program){
+  if(type==='report'&&key==='primary')return ['role']
+  if(key!=='name'||!visibleColumns[type])return []
+  const fields=['city']
+  if(!program&&type!=='donor')fields.unshift('program')
+  if(!agreementView(type))fields.push('legacy')
+  return fields
+}
+/* Keep every priority when adding a tie-breaker or reversing a direction.
+   Only a new field selected without Shift replaces the whole order. */
+function changeSort(s,key,action){
+  const place=s.sort.findIndex(([field])=>field===key)
+  if(action==='remove')s.sort.splice(place,1)
+  else if(place>=0)s.sort[place][1]*=-1
+  else if(action==='add')s.sort.push([key,1])
+  else s.sort=[[key,1]]
+  s.page=0
+}
+function sortControls(key,title,order,update){
+  const rank=order.findIndex(([field])=>field===key)
+  const direction=rank<0?0:order[rank][1]
+  const field=title==='Sponsorship period'?'sponsorship end':title==='Contract'?'contract end':title
+  const label=direction?field+', priority '+(rank+1)+', '+(direction===1?'ascending':'descending')+'. Reverse direction':
+    'Sort by '+field+'. Shift-click to add to the current order.'
+  const main=btn(title,'sort-field',event=>update(key,event.shiftKey?'add':'replace'))
+  main.title=label
+  main.setAttribute('aria-label',label)
+  const line=el('div','sort-controls',main)
+  if(direction){
+    const priority=el('span','sort-priority',(direction===1?'↑':'↓')+(rank+1))
+    priority.setAttribute('aria-hidden','true')
+    main.append(priority)
+  }
+  if(!direction||order.length>1){
+    const action=direction?'remove':'add'
+    const toggle=iconButton('',direction?'close':'plus','sort-criterion',()=>update(key,action))
+    toggle.title=direction?'Remove '+field+' from sorting':'Add '+field+' as priority '+(order.length+1)
+    toggle.setAttribute('aria-label',toggle.title)
+    line.append(toggle)
+  }
+  return line
+}
+function sortMenu(title,lines){
+  const menu=el('dialog','sort-menu',...lines)
+  const trigger=iconButton('','right','sort-criterion sort-more',()=>{
+    menu.showModal()
+    const box=trigger.getBoundingClientRect()
+    const left=Math.min(box.left,document.documentElement.clientWidth-menu.offsetWidth-8)
+    menu.style.left=Math.max(8,left)+'px'
+    menu.style.top=Math.max(8,box.bottom+menu.offsetHeight+12>window.innerHeight?
+      box.top-menu.offsetHeight-4:box.bottom+4)+'px'
+  })
+  trigger.title='More sorting options for '+title
+  trigger.setAttribute('aria-label',trigger.title)
+  trigger.setAttribute('aria-haspopup','dialog')
+  menu.setAttribute('aria-label',trigger.title)
+  menu.onclick=event=>{
+    if(event.target===menu)menu.close()
+  }
+  return {trigger,menu}
+}
 export function mountWorkspace(root,org,back){
   const profile=org.role!=='treasurer',payments=org.role!=='staff'
   const format=new Intl.NumberFormat('en-CA',{style:'currency',currency:org.currency})
   const money=minor=>format.format(minor/100)
   let today=localDay(),cycles=[]
-  let detailSort
   let actionObserver
   const state=Object.fromEntries(Object.keys(views).map(k=>[k,initial(k)]))
   const nav=el('nav','record-nav'), toolbar=el('section','record-tools'), results=el('section','record-table')
@@ -424,7 +484,6 @@ export function mountWorkspace(root,org,back){
     .map(r=>[r.id,r.name+(r.archived?' (archived)':'')])
   function renderTools(){
     const s=state[type],counters=[]
-    detailSort=null
     function update(key,val){
       s.page=0
       if(key==='program'){
@@ -575,24 +634,6 @@ export function mountWorkspace(root,org,back){
     }
     if(type==='donor'||type==='donation')controls.append(notes())
     else datesRow.append(notes())
-    /* On small screens a stacked record has no row of column buttons.
-       Retain sorting for the compact identity fields on desktop as well. */
-    const keys=columnsFor(type,s.program)
-    if(visibleColumns[type]){
-      if(!s.program&&type!=='donor')keys.push('program')
-      keys.push('city')
-      if(!agreementView(type))keys.push('legacy')
-      if(type==='report')keys.push('role')
-    }
-    const choices=keys.flatMap(key=>[1,-1].map(dir=>[key+':'+dir,columnLabel(type,key)+(dir===1?' ↑':' ↓')]))
-    detailSort=select('Sort by',choices,'',value=>{
-      const [key,dir]=value.split(':')
-      s.sort=value?[[key,Number(dir)]]:initial(type).sort
-      s.page=0
-      draw()
-    })
-    detailSort.className='detail-sort'
-    datesRow.append(detailSort)
     if(profile&&index.sponsorship.length&&['beneficiary','sponsorship'].includes(type)){
       actions.insertBefore(iconButton('Roll over cycle','rollover','small',()=>{
         if(!data||refresh.disabled||writing)return
@@ -691,15 +732,11 @@ export function mountWorkspace(root,org,back){
     content.append(withNotes)
     return content
   }
-  function draw(){
+  function draw(restore){
     hint.hide()
     actionObserver?.disconnect()
     const s=state[type]
     showCycles(s)
-    if(detailSort){
-      const choice=s.sort[0].join(':')
-      detailSort.value=Array.from(detailSort.children).some(o=>o.value===choice)?choice:''
-    }
     primary.hidden=false
     selectedBar.hidden=true
     selectedBar.replaceChildren()
@@ -782,32 +819,37 @@ export function mountWorkspace(root,org,back){
     wrap.onscroll=()=>{hint.hide();checkOverlap()}
     grid.setAttribute('aria-label',views[type][0])
     wrap.tabIndex=0
+    const header=el('thead','',tr)
+    let focus
     if(canSelect)tr.append(el('th','city-select',group))
     for(const key of cols){
-      const place=s.sort.findIndex(([f])=>f===key)
-      const dir=place>=0?s.sort[place][1]:0
-      const suffix=dir?(dir===1?' ↑':' ↓')+(place>0?place+1:''):''
       const title=key==='age'&&!s.program&&index[type].some(r=>r.program==='family')?
         'Age / household':columnLabel(type,key)
-      const sort=btn(title+suffix,'',event=>{
-        const pair=[key,dir===1?-1:1]
-        s.sort=event.shiftKey?[...s.sort.filter(([k])=>k!==key),pair].slice(-4):[pair]
-        s.page=0
-        draw()
-        results.querySelectorAll('th button')[cols.indexOf(key)]?.focus({preventScroll:true})
-      })
-      const sortLabel=title==='Sponsorship period'?'sponsorship end':title==='Contract'?'contract end':title
-      sort.title='Sort by '+sortLabel+'. Hold Shift for multiple columns.'
-      const th=el('th',amounts.has(key)?'numeric':'',sort)
+      const details=sortDetails(type,key,s.program)
+      function update(field,action){
+        changeSort(s,field,action)
+        draw({key,left:wrap.scrollLeft,headerLeft:header.scrollLeft})
+      }
+      const controls=sortControls(key,title,s.sort,update)
+      const th=el('th',amounts.has(key)?'numeric':'',controls)
+      if(restore?.key===key)focus=controls.firstElementChild
+      if(details.length){
+        const option=field=>sortControls(field,heading(type,field),s.sort,update)
+        const {trigger,menu}=sortMenu(title,details.map(option))
+        controls.append(trigger)
+        results.append(menu)
+        for(const [field] of s.sort)if(details.includes(field))th.append(option(field))
+      }
       if(['age','household','status','period','reason','contractEnd'].includes(key)||
         (key==='end'&&showsContract(type)))th.classList.add('status-heading')
       th.scope='col'
-      if(place===0)th.setAttribute('aria-sort',dir===1?'ascending':'descending')
+      const [first,dir]=s.sort[0]
+      if(first===key||details.includes(first))th.setAttribute('aria-sort',dir===1?'ascending':'descending')
       tr.append(th)
     }
     if(showActions)tr.append(el('th',actionClass,el('span',type==='donation'?'':'ws-sr',
       type==='donation'?'Donor note':canEdit?'Notes and edit':'Notes')))
-    grid.append(el('thead','',tr))
+    grid.append(header)
     const body=el('tbody')
     for(const r of rows.slice(first,first+s.limit)){
       const tr=el('tr')
@@ -925,6 +967,11 @@ export function mountWorkspace(root,org,back){
     }
     grid.append(body);wrap.append(grid)
     results.append(wrap)
+    if(restore){
+      wrap.scrollLeft=restore.left
+      header.scrollLeft=restore.headerLeft
+      focus?.focus({preventScroll:true})
+    }
     if(showActions&&typeof ResizeObserver!=='undefined'){
       actionObserver=new ResizeObserver(checkOverlap)
       actionObserver.observe(wrap)

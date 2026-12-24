@@ -1,5 +1,5 @@
-import {openAssignments,cityTags,symbol} from './assignments.js?v=drawer14'
-import {confirmDiscard,editSlots,profileNote} from './record-forms.js?v=drawer14'
+import {openAssignments,cityTags,symbol} from './assignments.js?v=palette1'
+import {confirmDiscard,drawerTrail,editSlots,profileNote} from './record-forms.js?v=palette1'
 
 /* Shared directory data is scoped to the open organization. A manager is
    a field contact. Editing a contact never changes sign-in permissions. */
@@ -122,6 +122,7 @@ export function openDirectory(ctx,kind,id=null,options={}){
   heading.tabIndex=-1
   const top=element('div','dir-name',heading)
   const body=element('div','rf-body')
+  const trail=drawerTrail(ctx,kind,id,options,body)
   const error=element('div','rf-feedback')
   error.setAttribute('role','alert')
   const impact=element('p','rf-caution')
@@ -137,17 +138,17 @@ export function openDirectory(ctx,kind,id=null,options={}){
     else next()
   }
   function leave(next){protect(()=>{dismiss();next?.()})}
-  function requestCancel(){protect(editor?editor.cancel:dismiss)}
-  function finish(saved){
-    const scrollTop=editor?.scrollTop??body.scrollTop
-    dismiss()
-    if(options.returnTo){
-      const {kind,id,...state}=options.returnTo
-      ctx.open(kind,id,state)
-    }else if(saved?.id)ctx.open(kind,saved.id,{scrollTop})
+  function requestCancel(){
+    if(editor)protect(editor.cancel)
+    else leave(trail.back)
   }
-  const close=action(glyph('M6 6l12 12M18 6 6 18'),()=>leave(),'bare rf-close')
-  close.setAttribute('aria-label','Close '+singular)
+  function finish(saved){
+    const state=editor?.prior||trail.position()
+    dismiss()
+    if(!id&&trail.back)trail.back()
+    else if(saved?.id)ctx.open(kind,saved.id,state)
+  }
+  const close=trail.control(requestCancel,'Close '+singular)
   const content=element('div','rf-head-content',element('div','rf-type',def.title+(item.archived?' · Archived':'')),top)
   const head=element('div','rf-head',content,close)
   const bottom=element('div','rf-bottom',actions)
@@ -190,7 +191,7 @@ export function openDirectory(ctx,kind,id=null,options={}){
     question.setAttribute('aria-label',title+' '+singular)
     question.append(element('h3','',title+' '+item.name+'?'),
       element('p','rf-note',restore?'Make this record available for new assignments.':'This keeps the record and removes it from assignment lists.'),
-      element('div','actions',action('Cancel',()=>question.close()),
+      element('div','actions',action('Cancel',()=>question.close(),'cancel'),
         action(title,()=>{question.close();save({archived:!restore})},restore?'primary':'danger')))
     question.onclose=()=>question.remove()
     document.body.append(question)
@@ -200,7 +201,7 @@ export function openDirectory(ctx,kind,id=null,options={}){
   const cells={}
   function startEdit(){
     if(busy||!editable||editor)return
-    const scrollTop=body.scrollTop||0
+    const prior=trail.position()
     const slots=editSlots()
     const controls={}
     for(const key of ['name',...destinations,...contact,'legacy_id']){
@@ -213,7 +214,7 @@ export function openDirectory(ctx,kind,id=null,options={}){
     }
     const cancel=()=>{
       if(busy)return
-      if(!id||options.returnTo){finish();return}
+      if(!id){finish();return}
       slots.restore()
       form.className='rf-shell'
       form.onsubmit=event=>event.preventDefault()
@@ -223,10 +224,10 @@ export function openDirectory(ctx,kind,id=null,options={}){
       error.textContent=''
       impact.hidden=true
       counter.hidden=false
-      body.scrollTop=scrollTop
+      body.scrollTop=prior.scrollTop
       top.lastElementChild.focus({preventScroll:true})
     }
-    editor={cancel,scrollTop}
+    editor={cancel,prior}
     form.className='rf-shell rf-editing'
     if(counter)counter.hidden=true
     error.textContent=''
@@ -240,7 +241,7 @@ export function openDirectory(ctx,kind,id=null,options={}){
       error.textContent=''
     }
     slots.replace(bottom)
-    slots.replace(head,content,element('div','rf-actions',action('Cancel',requestCancel,''),submit))
+    slots.replace(head,content,element('div','rf-actions',action('Cancel',requestCancel,'cancel'),submit))
     form.onsubmit=event=>{
       event.preventDefault()
       if(busy)return
@@ -277,10 +278,10 @@ export function openDirectory(ctx,kind,id=null,options={}){
       const content=element('span','dir-text',item[key]||'—')
       if(Object.hasOwn(directoryKinds,fields[key][1])){
         const related=relation(data,key).find(r=>r.id===item[key])
-        if(related)content.replaceChildren(action(related.name,()=>leave(()=>ctx.open(fields[key][1],related.id)),'dir-arrow'))
+        if(related)content.replaceChildren(action(related.name,()=>leave(trail.follow(fields[key][1],related.id)),'dir-arrow'))
         else content.textContent='Unassigned'
       }
-      value.append(key==='notes'&&item.notes?.trim()?profileNote(item.notes):content)
+      value.append(key==='notes'&&item.notes?.trim()?profileNote(item.notes,trail.view):content)
       cells[key]=value
       const empty=!item[key]&&!destinations.includes(key)
       const row=element('div',empty?'rf-detail is-empty':'rf-detail',element('dt','',label),value)
@@ -306,17 +307,17 @@ export function openDirectory(ctx,kind,id=null,options={}){
       const title=element('div','rf-between',element('h3','','Assigned cities',element('span','area-count',String(cities.length))))
       if(editable&&data.cities.some(c=>!c.archived)){
         title.append(action('Manage cities',()=>openAssignments(ctx,{kind,record:item,onSaved:()=>{
+          const state=trail.position()
           dismiss()
-          ctx.open(kind,id)
+          ctx.open(kind,id,state)
         }}),'small dir-manage'))
       }
       const links=element('section','rf-block city-links',title)
-      if(cities.length)links.append(cityTags(cities,cityId=>leave(()=>ctx.open('city',cityId))))
+      if(cities.length)links.append(cityTags(cities,cityId=>leave(trail.follow('city',cityId))))
       else links.append(element('p','rf-empty','No cities assigned.'))
       if(editable){
         newCity=action('+ New city',()=>{
-          const returnTo={kind,id,scrollTop:body.scrollTop||0,focus:'new-city'}
-          leave(()=>ctx.open('city',null,{[def.ref]:id,returnTo}))
+          leave(trail.follow('city',null,{[def.ref]:id},'new-city'))
         },'small dir-add')
         links.append(newCity)
       }
@@ -324,7 +325,7 @@ export function openDirectory(ctx,kind,id=null,options={}){
     }
     if(canEdit&&(item.archived||(!people.length&&!cities.length)))
       actions.append(action(item.archived?'Restore':'Archive',changeState,item.archived?'small':'small danger'))
-    actions.append(action('Close',()=>leave()))
+    if(!trail.back)actions.append(action('Close',requestCancel))
   }else{
     for(const key of destinations)item[key]=options[key]||null
   }
