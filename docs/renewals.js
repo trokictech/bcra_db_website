@@ -53,7 +53,7 @@ export function renewalReview(ctx,matchingRows,afterSave){
   const {org,data,today,money}=ctx
   const modal=el('dialog','renewals')
   modal.setAttribute('aria-label','Review renewals')
-  const period=c=>c.start+' – '+c.end
+  const period=c=>day(c.start)+' – '+day(c.end)
   const year=Number(today.slice(0,4))
   const years=new Set([year,year-1,...matchingRows.map(row=>Number(row.end.slice(0,4)))])
   const cycles=[...new Map([...years].flatMap(y=>cyclesFor(data.org_cycles,y)).map(c=>[c.start,c])).values()].sort((a,b)=>a.start.localeCompare(b.start))
@@ -67,10 +67,10 @@ export function renewalReview(ctx,matchingRows,afterSave){
     source.add(new Option(period(c),String(i)))
   }
   const intro=el('p','','Only completed cycles in your filtered sponsorship list are shown. Renewals copy each sponsor’s amount. They start unpaid, with no new commitment date.')
-  const info=el('p'),rows=el('div','grid-scroll'),message=el('div')
+  const info=el('span','renew-target'),rows=el('div','grid-scroll'),message=el('div')
   message.setAttribute('role','status')
   const close=button('Close','',()=>modal.close())
-  const controls=el('div','renew-controls','From ',source)
+  const controls=el('div','renew-controls',el('span','renew-source','From ',source),info)
   let plan=[],target,busy=false,confirming=false
   const all=button('Select eligible','small',()=>{
     const available=plan.filter(p=>!p.reason)
@@ -156,7 +156,7 @@ export function renewalReview(ctx,matchingRows,afterSave){
   source.onchange=render
   modal.oncancel=e=>{if(busy)e.preventDefault()}
   modal.onclose=()=>modal.remove()
-  modal.append(el('h2','','Renew from a past cycle'),intro,controls,info,rows,el('div','actions',message,close,apply))
+  modal.append(el('h2','','Renew from a past cycle'),intro,controls,rows,el('div','actions',message,close,apply))
   document.body.append(modal)
   render()
   modal.showModal()
@@ -278,7 +278,7 @@ export async function rolloverReview(ctx,afterSave,previous=null,request=rollove
     setTimeout(()=>URL.revokeObjectURL(link.href),30000)
   })
   download.disabled=!plan.rows.length
-  const bar=el('div','cycle-bar',tabs,search,program,download)
+  const bar=el('div','cycle-bar',search,tabs,program,download)
   const clear=button('Clear selection','bare',()=>{selected.clear();manual.clear();draw()})
   const review=button('Review selection','primary small',confirmSelection)
   const prev=previous?button('Past cycles','bare',()=>{modal.close();previous()}):null

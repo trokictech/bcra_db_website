@@ -3,7 +3,7 @@ import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirector
 import {records,reviewLegacy,directoryRecords,assignCities} from './connection.js?v=cycles5'
 import {openRecord,contractLabels,contractFlags,contractBand} from './record-forms.js?v=palette1'
 import {tables,labels,ageLimits,sum,localDay,anniversary,summarize,dateShortcuts,hasNotes,changeProgram,filterCounts,filterRows,sortRows,share,csv} from './ledger.js?v=stripes9'
-import {renewalReview,rolloverReview} from './renewals.js?v=palette1'
+import {renewalReview,rolloverReview} from './renewals.js?v=toolbar1'
 
 const views={
   sponsorship:['Sponsorships','New sponsorship','name program primary secondary start end period total paid due status','end',-1],
@@ -22,6 +22,11 @@ const headings={linked:'Beneficiaries',places:'Assigned cities',city_names:'City
   manager:'Manager',organization:'Local organization',unassigned:'Unallocated',dob:'Date of birth'}
 const extra={city:'legacy email phone address',manager:'legacy city_names address',partner:'legacy city_names address',review:'legacy donor_code program made transaction source_index status',donor:'company qbid address total last_payment period',beneficiary:'start contract dob children adults manager organization school gpa secondary phone email address warning expiry',sponsorship:'legacy city manager',donation:'qbid legacy unassigned',report:'donor_code qbid legacy made last_payment transaction city manager'}
 const amounts=new Set(['paid','total','due','share','unassigned'])
+const columnHelp={
+  donation:{status:['Legacy settlements','Legacy settlements use the original paid date and full pledge amount. Reconcile these entries before combining them with accounting exports.']},
+  report:{share:['Pledge calculation','Each sponsor has one row per pledge. In range prorates the pledge by the days in the selected period. Paid and Balance cover the full pledge.']},
+  review:{reason:['Legacy review','These historical pledges are excluded from ledger totals. Select a beneficiary to inspect the original pledge. The footer counts only pledges with a paid date.']}
+}
 const dates=new Set(['start','end','dob','made','last_payment'])
 const agreementView=type=>type==='sponsorship'||type==='report'
 const showsContract=type=>type==='beneficiary'||agreementView(type)
@@ -162,8 +167,7 @@ function noteButton(name,note,role=''){
   button.title='Read '+(role?role.toLowerCase()+' ':'')+'note for '+name
   return button
 }
-/* The shared hint is outside the scrolling table. Keyboard, pointer and
-   touch users can inspect the same dates without opening a profile. */
+/* Use the same accessible help for column definitions and record dates. */
 function registerHint(layout){
   const tip=el('div','register-hint')
   tip.setAttribute('role','tooltip')
@@ -171,10 +175,25 @@ function registerHint(layout){
   let owner=null
   function hide(){
     if(!owner)return
-    window.removeEventListener('scroll',hide)
+    window.removeEventListener('scroll',scroll)
     window.removeEventListener('resize',hide)
     if(tip.matches(':popover-open'))tip.hidePopover()
     owner=null
+  }
+  function place(box){
+    const x=box.left+(box.width-tip.offsetWidth)/2
+    const above=box.top-tip.offsetHeight-8
+    const below=Math.min(box.bottom+8,(window.innerHeight||Infinity)-tip.offsetHeight-8)
+    tip.style.left=Math.max(8,Math.min(x,document.documentElement.clientWidth-tip.offsetWidth-8))+'px'
+    tip.style.top=(above>=8?above:Math.max(8,below))+'px'
+  }
+  function scroll(){
+    /* Keyboard focus can scroll a column into view just after opening help. */
+    if(!owner?.matches('.column-help:focus-visible'))return hide()
+    const box=owner.getBoundingClientRect()
+    const bounds=owner.closest('.grid-scroll').getBoundingClientRect()
+    if(box.right<=bounds.left||box.left>=bounds.right||box.bottom<=0||box.top>=window.innerHeight)return hide()
+    place(box)
   }
   tip.ontoggle=()=>{if(!tip.matches(':popover-open'))hide()}
   function value(text,css,detail){
@@ -193,13 +212,9 @@ function registerHint(layout){
       tip.replaceChildren(el('strong','',headline),el('span','',explanation))
       tip.showPopover()
       owner=item
-      window.addEventListener('scroll',hide)
+      window.addEventListener('scroll',scroll)
       window.addEventListener('resize',hide)
-      const box=item.getBoundingClientRect()
-      const x=box.left+(box.width-tip.offsetWidth)/2
-      const above=box.top-tip.offsetHeight-8
-      tip.style.left=Math.max(8,Math.min(x,document.documentElement.clientWidth-tip.offsetWidth-8))+'px'
-      tip.style.top=(above>=8?above:box.bottom+8)+'px'
+      place(item.getBoundingClientRect())
     }
     item.onpointerenter=e=>{if(e.pointerType==='mouse')show()}
     item.onpointerleave=e=>{if(e.pointerType==='mouse'&&owner===item&&!item.matches(':focus-visible'))hide()}
@@ -207,7 +222,14 @@ function registerHint(layout){
     item.onblur=()=>{if(owner===item)hide()}
     return item
   }
-  return {value,hide}
+  function column(title,detail){
+    const item=value('About '+title,'column-help',detail)
+    const icon=el('span','','i')
+    icon.setAttribute('aria-hidden','true')
+    item.replaceChildren(icon)
+    return item
+  }
+  return {value,column,hide,scroll}
 }
 function initial(type){
   const [, , ,key,dir]=views[type]
@@ -254,7 +276,7 @@ function changeSort(s,key,action){
   else s.sort=[[key,1]]
   s.page=0
 }
-function sortControls(key,title,order,update){
+function sortControls(key,title,order,update,help){
   const rank=order.findIndex(([field])=>field===key)
   const direction=rank<0?0:order[rank][1]
   const field=title==='Sponsorship period'?'sponsorship end':title==='Contract'?'contract end':title
@@ -269,6 +291,7 @@ function sortControls(key,title,order,update){
     priority.setAttribute('aria-hidden','true')
     main.append(priority)
   }
+  if(help)line.append(help)
   if(!direction||order.length>1){
     const action=direction?'remove':'add'
     const toggle=iconButton('',direction?'close':'plus','sort-criterion',()=>update(key,action))
@@ -320,12 +343,12 @@ export function mountWorkspace(root,org,back){
   pageTitle.textContent=views.sponsorship[0]
   headingCount.hidden=true
   const tablePanel=el('div','data-panel',toolbar,results)
-  const live=el('span','live-count')
+  const live=el('span','live-count ws-sr')
   const smallNav=el('select','mobile-views')
   smallNav.setAttribute('aria-label','Switch view')
   smallNav.onchange=()=>go(smallNav.value)
   const compact=el('div','compact-nav',smallNav)
-  const layout=el('div','ws-content',compact,head,flash,metrics,tablePanel)
+  const layout=el('div','ws-content',compact,head,flash,metrics,live,tablePanel)
   const hint=registerHint(layout)
   const chosen=new Set()
   live.setAttribute('aria-live','polite')
@@ -444,7 +467,9 @@ export function mountWorkspace(root,org,back){
     metrics.replaceChildren(
       tile('donor','Donors',count(index.donor.length),'Individuals and companies',{}),
       tile('beneficiary','Beneficiaries',count(index.beneficiary.length),count(active)+' active sponsorships',{}),
-      tile('donation',historical.length?'Payments & settlements':'Donations received',money(totals.gifts),historical.length?count(historical.length)+' legacy settlements':count(index.donation.length)+' payments · '+org.currency,{}),
+      tile('donation',historical.length?'Payments & settlements':'Donations received',money(totals.gifts),historical.length?
+        count(historical.length)+(historical.length===1?' legacy settlement':' legacy settlements'):
+        count(index.donation.length)+(index.donation.length===1?' payment · ':' payments · ')+org.currency,{}),
       tile('report','Outstanding pledges',money(totals.balance),count(unpaid)+' open commitments · '+org.currency,{outstanding:true}))
     metrics.hidden=!!directoryKinds[type]
     if(!metrics.hidden)metrics.setAttribute('aria-label','All-time totals in '+org.currency)
@@ -510,7 +535,8 @@ export function mountWorkspace(root,org,back){
     search.value=s.q
     search.oninput=()=>update('q',search.value)
     searchBox.append(search)
-    controls.append(searchBox)
+    const row=el('div','ws-tool-row',searchBox,controls)
+    controls.append(reset)
     const showFilters=iconButton('Filters','filter','filter-trigger',()=>{s.expanded=!s.expanded;renderTools()})
     function updateButtons(){
       reset.hidden=!active()
@@ -553,10 +579,9 @@ export function mountWorkspace(root,org,back){
         filter('local_organization_id','All local organizations',directoryOptions('partner'))
       }
       if(s.note||index[type].some(hasNotes))controls.append(notes())
-      controls.append(reset)
       if(profile)actions.append(iconButton(views[type][1],'plus','primary',()=>open(type)))
       updateButtons()
-      toolbar.replaceChildren(el('div','ws-tool-row',controls))
+      toolbar.replaceChildren(row)
       return
     }
     let program
@@ -587,7 +612,6 @@ export function mountWorkspace(root,org,back){
     }
     if(canAdd(type))actions.append(iconButton(views[type][1],'plus','primary',()=>open(type,null,s.program?{program:s.program}:{})))
     if(!canAdd(type)&&type==='report'&&payments)actions.append(iconButton('Record donation','plus','primary',()=>open('donation')))
-    const row=el('div','ws-tool-row',controls)
     const datesRow=el('div','filter-row register-filters dates-filter')
     if(type!=='donor'){
       const from=el('input'),to=el('input')
@@ -647,10 +671,11 @@ export function mountWorkspace(root,org,back){
       showFilters.setAttribute('aria-expanded',String(!!s.expanded))
       datesRow.hidden=!s.expanded
       controls.append(showFilters)
+      toolbar.replaceChildren(row,datesRow)
+    }else{
+      toolbar.replaceChildren(row)
     }
-    controls.append(reset)
     updateButtons()
-    toolbar.replaceChildren(row,datesRow)
     return program
   }
   function badRange(){
@@ -663,10 +688,43 @@ export function mountWorkspace(root,org,back){
     if(type==='report')rows=rows.map(row=>({...row,share:share(row,s.from,s.to)}))
     return sortRows(rows,s.sort)
   }
+  function exportNotices(rows){
+    if(type==='review')return ['These historical pledges are excluded from ledger totals. A paid date alone does not confirm that a payment was received.']
+    if(!agreementView(type)&&type!=='donation'&&type!=='donor')return []
+    const notes=[]
+    const donors=type==='donor'?new Set(rows.map(row=>row.id)):null
+    const excluded=donors?index.review.filter(row=>donors.has(row.donor_id)).length:index.review.length
+    if(excluded)notes.push(count(excluded)+(excluded===1?
+      ' historical pledge needs review and is excluded from ledger totals.':
+      ' historical pledges need review and are excluded from ledger totals.')+' See Legacy review for details.')
+    if(type==='donation'||donors){
+      const gifts=donors?index.donation:rows
+      if(gifts.some(row=>row.status==='Legacy settlement'&&(!donors||donors.has(row.donor_id))))
+        notes.push(columnHelp.donation.status[1])
+    }
+    if(type==='report'&&rows.some(row=>row.share!==row.total))notes.push(columnHelp.report.share[1])
+    return notes
+  }
   function exportView(){
-    if(badRange()||!data)return
+    if(badRange()||!data||refresh.disabled)return
     const rows=matching()
     if(!rows.length){tell('There are no matching rows to export.',true);return}
+    const notices=exportNotices(rows)
+    if(!notices.length)return exportRows(rows)
+    const modal=el('dialog','export-review')
+    modal.setAttribute('aria-label','Review CSV export')
+    const cancel=btn('Cancel','cancel',()=>modal.close())
+    cancel.autofocus=true
+    const confirm=iconButton('Export CSV','download','primary',()=>{
+      modal.close()
+      exportRows(rows)
+    })
+    modal.append(el('h2','','Before you export'),...notices.map(text=>el('p','',text)),el('div','actions',cancel,confirm))
+    modal.onclose=()=>modal.remove()
+    layout.append(modal)
+    modal.showModal()
+  }
+  function exportRows(rows){
     const keys=(views[type][2]+' '+extra[type]).split(' ')
     if(agreementView(type))keys.push('age','adults','children','contractStart','contractEnd','contract','expiry','warning')
     const headers=keys.map(key=>type==='beneficiary'&&key==='end'?'Contract ends':
@@ -704,36 +762,35 @@ export function mountWorkspace(root,org,back){
     if(s.contract==='year')cycleDates.append(el('span','key-period selected-period',el('strong','','Next 12 months'),
       dateRange({start:today,end:anniversary(today,1)})))
   }
-  function givingKey(s){
-    const donor=type==='donor'
-    const content=el('div','giving-key')
-    const choices=donor?['Current sponsor','Past or upcoming','No sponsorship']:
-      ['Legacy settlement','Pledge payment','Direct donation']
-    const key=donor?'period':'status'
-    const totals=filterCounts(index[type],s,key,choices)
-    const selectChoice=(field,value)=>{
-      s[field]=s[field]===value?'':value
-      s.page=0
-      renderTools()
-      draw()
+  /* Build the footer from the same columns and full matching set as the
+     table. Only the body is paginated. Review rows stay outside the ledger. */
+  function tableTotals(cols,rows,showActions){
+    const first=cols.findIndex(key=>amounts.has(key))
+    if(first<0)return null
+    let caption=rows.length===index[type].length?'Total':'Filtered total'
+    if(type==='review'){
+      const dated=rows.filter(row=>row.last_payment).length
+      caption=count(dated)+' with a paid date · Excluded from ledger'
     }
-    content.append(el('strong','key-title',donor?'Sponsorship':'Donation type'))
-    for(const choice of choices){
-      const option=btn('','key-choice',()=>selectChoice(key,choice))
-      option.append(el('span','choice-label',choice),el('span','choice-total',count(totals.get(choice))))
-      option.setAttribute('aria-pressed',String(s[key]===choice))
-      content.append(option)
+    const title=el('th','',el('span','',caption+' · '+org.currency))
+    title.colSpan=first
+    title.scope='row'
+    const line=el('tr','',title)
+    for(const key of cols.slice(first)){
+      if(!amounts.has(key)){
+        line.append(el('td','total-spacer'))
+        continue
+      }
+      const cell=el('td','numeric',money(sum(rows,type==='review'?'paid':key)))
+      cell.setAttribute('data-label',heading(type,key))
+      line.append(cell)
     }
-    const n=filterRows(index[type],{...s,note:'yes'}).length
-    const noun=donor?'donor':'donation'
-    const noteCaption=count(n)+' '+noun+(n===1?'':'s')+(donor?' with notes':' with donor notes')
-    const withNotes=iconButton(noteCaption,'note','key-choice note-choice',()=>selectChoice('note','yes'))
-    withNotes.setAttribute('aria-pressed',String(s.note==='yes'))
-    content.append(withNotes)
-    return content
+    if(showActions)line.append(el('td','total-spacer'))
+    return el('tfoot','record-totals',line)
   }
   function draw(restore){
     hint.hide()
+    if(!refresh.disabled)tell()
     actionObserver?.disconnect()
     const s=state[type]
     showCycles(s)
@@ -741,31 +798,19 @@ export function mountWorkspace(root,org,back){
     selectedBar.hidden=true
     selectedBar.replaceChildren()
     if(badRange()){
-      results.replaceChildren(el('p','status error','Choose an end date on or after the start date.'))
+      headingCount.hidden=true
+      live.textContent='Choose an end date on or after the start date.'
+      results.replaceChildren(el('p','status error',live.textContent))
       return
     }
+    headingCount.hidden=false
     const rows=matching(),cols=columnsFor(type,s.program)
     const pages=Math.max(1,Math.ceil(rows.length/s.limit))
     s.page=Math.min(s.page,pages-1)
     const first=s.page*s.limit
     live.textContent=count(rows.length)+' of '+count(index[type].length)+' '+(type==='report'?'pledges':views[type][0].toLowerCase())
-    const totals=el('div','filtered-summary',live)
-    if(directoryKinds[type]||type==='donor'||type==='beneficiary')totals.classList.add('compact-summary')
     headingCount.textContent=rows.length===index[type].length?count(rows.length):count(rows.length)+' / '+count(index[type].length)
-    if(type==='report'||type==='sponsorship'||type==='donation'){
-      for(const key of type==='donation'?['paid']:type==='report'?['total','share','paid','due']:['total','paid','due'])
-        totals.append(el('span','',heading(type,key)+' ',el('b','',money(sum(rows,key)))))
-    }
-    results.replaceChildren(totals)
-    if(type==='review'){
-      const dated=rows.filter(r=>r.last_payment)
-      results.append(el('p','record-footnote',count(dated.length)+' rows have paid dates ('+money(sum(dated,'paid'))+'). These records are excluded from ledger totals. Select a name to compare the original pledge with recorded agreements.'))
-    }else if(index.review.length&&['sponsorship','report','donation'].includes(type))
-      results.append(el('p','record-footnote',count(index.review.length)+(index.review.length===1?
-        ' historical pledge needs review and is excluded from these totals.':' historical pledges need review and are excluded from these totals.')))
-    if(type==='donation'&&rows.some(r=>r.status==='Legacy settlement'))results.append(el('p','record-footnote','Legacy settlements use the original paid date and full pledge amount. Reconcile these entries before combining them with accounting exports.'))
-    if(type==='report')results.append(el('p','record-footnote','Each sponsor has one row per pledge. In range prorates the pledge by days in the selected sponsorship period. Paid and balance use the entire pledge.'))
-    if(type==='donor'||type==='donation')results.append(givingKey(s))
+    results.replaceChildren()
     const singleRecord=!!directoryKinds[type]||type==='donor'||type==='beneficiary'||type==='donation'
     const canEdit=profile&&singleRecord&&type!=='donation'
     const showActions=canEdit||(singleRecord&&index[type].some(hasNotes))
@@ -816,10 +861,11 @@ export function mountWorkspace(root,org,back){
     function checkOverlap(){
       if(showActions)wrap.classList.toggle('actions-overlap',wrap.scrollWidth-wrap.clientWidth-wrap.scrollLeft>1)
     }
-    wrap.onscroll=()=>{hint.hide();checkOverlap()}
+    wrap.onscroll=()=>{hint.scroll();checkOverlap()}
     grid.setAttribute('aria-label',views[type][0])
     wrap.tabIndex=0
     const header=el('thead','',tr)
+    header.onscroll=hint.scroll
     let focus
     if(canSelect)tr.append(el('th','city-select',group))
     for(const key of cols){
@@ -830,7 +876,8 @@ export function mountWorkspace(root,org,back){
         changeSort(s,field,action)
         draw({key,left:wrap.scrollLeft,headerLeft:header.scrollLeft})
       }
-      const controls=sortControls(key,title,s.sort,update)
+      const help=columnHelp[type]?.[key]
+      const controls=sortControls(key,title,s.sort,update,help&&hint.column(title,help))
       const th=el('th',amounts.has(key)?'numeric':'',controls)
       if(restore?.key===key)focus=controls.firstElementChild
       if(details.length){
@@ -965,7 +1012,10 @@ export function mountWorkspace(root,org,back){
       }
       body.append(tr)
     }
-    grid.append(body);wrap.append(grid)
+    grid.append(body)
+    const footer=tableTotals(cols,rows,showActions)
+    if(footer)grid.append(footer)
+    wrap.append(grid)
     results.append(wrap)
     if(restore){
       wrap.scrollLeft=restore.left
