@@ -73,14 +73,14 @@ button,input,select,textarea{color:inherit;font:inherit}
 button,input,select,textarea,.card,.panel,dialog{border:1px solid var(--border);background:var(--paper);border-radius:var(--radius-control)}
 button{padding:var(--action-padding);display:inline-flex;align-items:center;justify-content:center;gap:var(--space-sm);font-weight:600;font-size:.91rem;line-height:1.4;cursor:pointer;transition:background .16s,border-color .16s}
 :is(.ws-buttons,.record-tools,.record-pager,.record-empty,.selected-bar,.actions,.cluster,.ac-buttons,.rf-actions,
-  .rf-row-actions,.rf-split-size,.cycle-bar,.cycle-foot,.tools,.person,.setting-list) button,
+  .rf-split-size,.cycle-bar,.cycle-foot,.tools,.person,.setting-list) button,
 button:is(.primary,.danger,.cancel,.small,.rf-back,.rf-split-add,.ac-link,.ac-segment,.rf-add-contract,.rf-promote,.rf-add,.rf-more,
   .rf-period-toggle,.rf-note-toggle,.dir-manage,.dir-add,.org-back,.back),button:where(:not([class]),[class=""]),.appearance button,#exit,.login form>.bare,.rf-past summary,.role-comparison summary,input::file-selector-button{
   font-size:var(--action-size);font-weight:var(--action-weight);line-height:var(--action-line);
   letter-spacing:var(--action-spacing);text-transform:uppercase
 }
 :is(.ws-buttons,.record-tools,.record-pager,.record-empty,.selected-bar,.actions,.cluster,.ac-buttons,.rf-actions,
-  .rf-row-actions,.rf-split-size,.cycle-foot,.person) button,.cycle-bar .multi-trigger,
+  .rf-split-size,.cycle-foot,.person) button,.cycle-bar .multi-trigger,
 button:is(.primary,.danger,.cancel,.small,.rf-back,.rf-split-add,.rf-promote,.rf-add-contract),button:where(:not([class]),[class=""]),#exit,#settings,input::file-selector-button{
   padding:var(--action-padding);border-radius:var(--radius-control);min-height:var(--control-height);
   gap:var(--space-sm);max-width:100%
@@ -1166,7 +1166,7 @@ dialog.rf-sheet::backdrop{background:var(--scrim);backdrop-filter:blur(3px)}
    including on systems with a permanent scrollbar. */
 .rf-shell>:is(.rf-head,.rf-bottom){overflow:hidden;flex-shrink:0}
 .rf-shell>:is(.rf-head,.rf-body,.rf-review,.rf-bottom){scrollbar-gutter:stable;scrollbar-width:thin}
-.rf-head,.rf-between,.rf-actions,.rf-row-actions,.rf-split-size,.rf-type,.rf-total-wrap,.rf-chips{display:flex;align-items:center;gap:10px}
+.rf-head,.rf-between,.rf-actions,.rf-split-size,.rf-type,.rf-total-wrap{display:flex;align-items:center;gap:10px}
 .rf-head,.rf-between{justify-content:space-between}
 .rf-head{padding:18px var(--rf-pad) 14px;align-items:flex-start}
 .rf-shell:not(.rf-editing)>.rf-head{
@@ -1185,15 +1185,14 @@ dialog.rf-sheet::backdrop{background:var(--scrim);backdrop-filter:blur(3px)}
 .rf-head button:is(.rf-close,.rf-back):hover:enabled{background:var(--header-hover);border-color:var(--header-focus)}
 .rf-body,.rf-review{flex:auto;min-height:0;padding:0 var(--rf-pad) 26px;overflow:auto;overscroll-behavior:contain;scroll-padding-block:18px}
 .rf-bottom{padding:10px var(--rf-pad) max(14px,env(safe-area-inset-bottom));background:var(--paper)}
-.rf-feedback:empty,.rf-advice:empty,.rf-hint:empty,.rf-note:empty,.rf-chips:empty{display:none}
+.rf-feedback:empty,.rf-advice:empty,.rf-hint:empty,.rf-note:empty{display:none}
 .rf-feedback:not(:empty){font-size:.88rem;line-height:1.5;color:var(--danger-text);background:var(--danger-bg);border-radius:var(--radius-control);padding:10px 14px;margin-bottom:var(--space-md);overflow-wrap:anywhere}
 .rf-actions{justify-content:flex-end;flex-wrap:wrap}
 .rf-editing>.rf-head{align-items:center;flex-wrap:wrap}
 .rf-editing .rf-head-content{flex:1 1 192px;display:block}
 .rf-head>.rf-actions{margin-left:auto;flex:none;gap:var(--space-sm);max-width:100%}
 .rf-head:has(.rf-edit-name)>.rf-actions{align-self:flex-end;margin-bottom:6px}
-.rf-between,.rf-row-actions,.rf-chips{flex-wrap:wrap}
-.rf-row-actions{margin-top:14px}
+.rf-between{flex-wrap:wrap}
 .rf-block{padding-top:var(--space-xl)}
 .rf-body>.rf-block:first-child{padding-top:7px}
 .rf-block .rf-block{padding:14px 0 0}
@@ -1235,8 +1234,8 @@ button.rf-more{margin-top:var(--space-md)}
 .rf-field textarea{padding:10px var(--space-md);height:auto;resize:vertical;min-height:80px}
 .rf-field select{text-overflow:ellipsis;padding-right:26px}
 .rf-hint{display:block;margin-top:6px;font-size:.79rem}
-.rf-chips{gap:6px;margin-top:10px}
-button.rf-chip{font-size:.78rem;color:var(--green);font-weight:500;background:var(--mint);border:1px solid transparent;border-radius:8px;padding:6px 9px}
+.rf-sponsorship-context{font-size:var(--input-size);overflow-wrap:anywhere}
+.rf-sponsorship-context .rf-hint{margin-top:var(--space-xs)}
 .rf-combo{position:relative}
 .rf-combo>svg{position:absolute;left:13px;top:13px;pointer-events:none;color:var(--muted)}
 .rf-combo input{padding-left:42px}
@@ -1471,6 +1470,9 @@ button.rf-note-toggle:hover:enabled{background:none;text-decoration:underline;te
   .rf-sheet :is(.rf-period-toggle,.rf-add-contract,.rf-past summary){min-height:42px}
   .rf-sheet .rf-field :is(input,select,textarea){font-size:16px}
 }
+@media(max-width:500px){
+  .rf-sheet .rf-education .rf-pair{grid-template-columns:minmax(0,1fr);gap:0}
+}
 @media(max-width:455px){
   dialog.rf-sheet{--rf-pad:12px;--rf-inset:9px}
   .rf-sheet .rf-age-notice{font-size:11.5px}
@@ -1507,8 +1509,9 @@ button.rf-note-toggle:hover:enabled{background:none;text-decoration:underline;te
   padding:5px var(--rf-inset)
 }
 .rf-cycles .rf-count{white-space:nowrap}
-.rf-cycles>.rf-between .rf-add{justify-self:end;padding:var(--space-xs) 0;white-space:nowrap;min-height:var(--control-height)}
-.rf-cycles>.rf-between .rf-add:hover:enabled{background:transparent;text-decoration:underline;text-underline-offset:3px}
+.rf-sheet .rf-body>.rf-sponsor>.rf-between:first-child{flex-wrap:nowrap;padding-inline:var(--rf-inset)}
+:is(.rf-cycles,.rf-sponsor)>.rf-between .rf-add{justify-self:end;padding:var(--space-xs) 0;white-space:nowrap;min-height:var(--control-height)}
+:is(.rf-cycles,.rf-sponsor)>.rf-between .rf-add:hover:enabled{background:transparent;text-decoration:underline;text-underline-offset:3px}
 .rf-cycles button.rf-switch,.rf-cycles button.rf-switch:hover:enabled{
   margin:0;justify-self:center;min-height:var(--control-height);gap:var(--space-sm);border:0;background:transparent;color:var(--ink);
   white-space:nowrap;font-weight:var(--action-weight);letter-spacing:var(--action-spacing);text-transform:uppercase;font-size:var(--action-size);line-height:var(--action-line);padding:0
@@ -1540,7 +1543,7 @@ button.rf-note-toggle:hover:enabled{background:none;text-decoration:underline;te
   .rf-cycles .rf-add-kind{display:none}
 }
 @media(pointer:coarse){
-  .rf-cycles button.rf-switch,.rf-cycles button.rf-switch:hover:enabled,.rf-cycles .rf-between button.rf-add{min-height:44px}
+  .rf-cycles button.rf-switch,.rf-cycles button.rf-switch:hover:enabled,:is(.rf-cycles,.rf-sponsor) .rf-between button.rf-add{min-height:44px}
 }
 
 /* The column headings, cycles and sponsor names have the same inset as

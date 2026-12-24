@@ -659,8 +659,17 @@ function programDetails(c,s,record,active){
   const household=[['adults','Adults','count'],['children','Children','count']]
   const parents=[['mother','Mother'],['father','Father']]
   const study=student?
-    [['school','School / university'],['field_of_study','Field of study'],['study_year','Year of study'],['gpa','GPA','grade']]:
-    [['school','School'],['study_year','School year']]
+    [['school','School / university'],['field_of_study','Field of study'],['study_year','Graduation year','year'],['gpa','GPA','grade']]:
+    [['school','School'],['study_year','School year','year']]
+  function yearOptions(){
+    if(!student)return [
+      ...Array.from({length:8},(_,i)=>'Grade '+(i+1)),
+      ...Array.from({length:4},(_,i)=>'Secondary year '+(i+1))
+    ]
+    const year=Number(c.today.slice(0,4))
+    const first=Math.min(year-5,Number(active.start_on?.slice(0,4))||year)
+    return Array.from({length:year+11-first},(_,i)=>String(first+i))
+  }
   function group(key,title,rows){
     const source=key==='education'?active:record
     const header=sectionTitle(title)
@@ -691,8 +700,13 @@ function programDetails(c,s,record,active){
         const attrs=type==='count'?{min:0,max:2147483647,step:1}:type==='grade'?
           {min:0,max:9999.99,step:.01}:{maxLength:type==='tel'?100:type==='email'?320:255}
         const kind=type==='count'||type==='grade'?'number':type||'text'
-        const el=type==='status'?choice(label,[['','Not specified'],['Deceased','Deceased'],['Unknown','Unknown']],value,false):
-          field(label,String(value),kind,attrs)
+        let el
+        if(type==='status'||type==='year'){
+          const options=type==='status'?['Alive','Deceased','Unknown']:yearOptions()
+          /* Preserve earlier free-text education values when editing another field. */
+          if(type==='year'&&value&&!options.includes(value))options.push(value)
+          el=choice(label,[['','Not specified'],...options.map(option=>[option,option])],value,false)
+        }else el=field(label,String(value),kind,attrs)
         inputs[id]=el
         return el
       }
@@ -947,7 +961,8 @@ function administration(c,s,record,contracts,active,selectedId){
     list.ontoggle=()=>{s.view.contracts=list.open}
     for(const e of others){
       const row=node('div','rf-previous',node('strong','',programNames[e.program]),coverageDates(e))
-      const study=together(e.school,e.field_of_study,e.study_year,e.gpa!=null?'GPA '+e.gpa:null)
+      const year=e.program==='student'&&/^\d{4}$/.test(e.study_year)?'Graduation '+e.study_year:e.study_year
+      const study=together(e.school,e.field_of_study,year,e.gpa!=null?'GPA '+e.gpa:null)
       if(study)row.append(node('span','rf-study',study))
       if(e.start_on>c.today||e.end_on>=c.today||c.enrollmentFields(record,e).contractSponsored)row.append(status(e))
       if(c.canEdit){
@@ -1544,92 +1559,149 @@ function blocked(s,reason,action){
   if(action)s.actions.append(action)
 }
 function sponsorshipForm(c,s,r,opts){
-  if(opts.beneficiary_id&&!c.contractsFor(opts.beneficiary_id).length)
+  const linked=!!opts.beneficiary_id&&!r&&!opts.renew_id
+  const contracts=linked?c.contractsFor(opts.beneficiary_id):[]
+  if(linked&&!contracts.length)
     return blocked(s,'This beneficiary needs a program contract before a sponsorship can start.',
       s.buttonFor('Add contract','beneficiary',opts.beneficiary_id,{addContract:true},'primary'))
-  const donors=c.donorOptions(), programs=c.programOptions()
+  const donors=c.donorOptions()
   if(!donors.length)return blocked(s,'Add a donor before creating a sponsorship.',s.buttonFor('Add donor','donor',null,{},'primary'))
-  if(!programs.length)return blocked(s,'Add a beneficiary with a program contract first.',s.buttonFor('Add beneficiary','beneficiary',null,{},'primary'))
+  if(!c.d.enrollments.length)return blocked(s,'Add a beneficiary with a program contract first.',s.buttonFor('Add beneficiary','beneficiary',null,{},'primary'))
   const renew=c.sponsor.get(opts.renew_id)
   const base=r||renew
   const existing=base?c.commitments(base):[]
   if(r&&existing.some(p=>Number(p.allocated_minor)>0))return blocked(s,'Recorded payments protect the original terms. Use renewal to create the next period.')
   if(existing.length>2)return blocked(s,'This sponsorship has more than two donors and needs review before editing.')
-  const enrollment=base?.enrollment_id||opts.enrollment_id||c.contractsFor(opts.beneficiary_id)[0]?.id
+  const enrollment=base?.enrollment_id||opts.enrollment_id||currentContract(contracts,c.today)?.id
   const e=c.contract.get(enrollment)
+  const campaignsFor=program=>c.d.campaigns.filter(v=>v.name.trim().toLowerCase()===program+' sponsorship')
+  let fixedCampaign,details
+  if(linked){
+    const beneficiary=c.ward.get(opts.beneficiary_id)
+    if(!beneficiary||e?.beneficiary_id!==opts.beneficiary_id)
+      return blocked(s,'This contract is no longer available for this beneficiary. Refresh the record.')
+    const matches=campaignsFor(e.program)
+    if(matches.length!==1)return blocked(s,'Ask an admin to check the '+programNames[e.program]+' sponsorship campaign before adding a sponsorship.')
+    fixedCampaign=matches[0]
+    details=node('div','rf-field rf-sponsorship-context',node('strong','',beneficiary.display_name),
+      node('small','rf-hint',together(fixedCampaign.name,e.legacy_id&&'ID '+e.legacy_id,beneficiary.city)),
+      node('small','rf-hint','Contract · '+spanText(e)))
+  }
   const suggested=renew?moveDays(renew.end_on,1):opts.start_on||c.today
-  const periods=applicableCycles(c.d.org_cycles||[],suggested)
+  const periods=applicableCycles(c.d.org_cycles||[],suggested).slice(0,3)
   const first=periods[0]
   const start=r?.start_on||opts.start_on||(renew?suggested:[e?.start_on,first?.start_on||suggested].filter(Boolean).sort().pop())
   const end=r?.end_on||opts.end_on||first?.end_on||(renew?moveDays(start,Math.round((Date.parse(renew.end_on)-Date.parse(renew.start_on))/86400000)):'')
   const dates=contractDates(start,end,{subject:'Sponsorship',requiredEnd:true})
-  const campaign=choice('Campaign',c.d.campaigns.map(v=>[v.id,v.name]),existing[0]?.campaign_id||opts.campaign_id)
+  const presets=periods.map(p=>[p.start_on,cycleLabel(p.start_on,p.end_on,c.d.org_cycles,c.today)+' · '+spanText(p)])
+  const cycle=choice('Cycle',[...presets,['custom','Custom dates']],'custom')
+  const compact=globalThis.matchMedia?.('(max-width: 500px)')
+  if(compact&&periods.length){
+    const labels=()=>periods.forEach((p,i)=>{
+      cycle.children[i].textContent=compact.matches?spanText(p):presets[i][1]
+    })
+    labels()
+    compact.addEventListener('change',labels)
+    s.body.closest('dialog').addEventListener('close',()=>compact.removeEventListener('change',labels),{once:true})
+  }
+  let custom
+  function displayPeriod(){
+    cycle.setCustomValidity('')
+    dates.from.setCustomValidity('')
+    dates.to.setCustomValidity('')
+    const preset=periods.find(p=>p.start_on===cycle.value)
+    if(preset){
+      dates.from.value=preset.start_on
+      dates.to.value=preset.end_on
+    }
+    dates.view.hidden=dates.from.disabled=dates.to.disabled=!!preset
+    dates.to.min=dates.from.value
+    showNotice()
+  }
+  cycle.onchange=()=>{
+    if(!dates.view.hidden)custom=[dates.from.value,dates.to.value]
+    if(cycle.value==='custom'&&custom)[dates.from.value,dates.to.value]=custom
+    displayPeriod()
+  }
+  const campaign=linked?null:choice('Campaign',c.d.campaigns.map(v=>[v.id,v.name]),existing[0]?.campaign_id||opts.campaign_id)
   const alert=node('div','rf-advice')
-  const participant=picker('Beneficiary and contract',programs,enrollment,()=>syncProgram(true))
-  participant.disabled=!!r
+  const participant=linked?null:picker('Beneficiary and contract',c.programOptions(),enrollment,()=>syncProgram(true))
+  if(participant)participant.disabled=!!r
+  const selectedContract=()=>linked?e:c.contract.get(participant.key())
   function syncProgram(auto){
-    const contract=c.contract.get(participant.key())
+    const contract=selectedContract()
+    custom=null
     dates.from.min=contract?.start_on||''
     dates.to.max=dates.from.max=contract?.end_on||''
+    for(const [i,p] of periods.entries()){
+      cycle.children[i].disabled=p.start_on<dates.from.min||!!(dates.to.max&&p.end_on>dates.to.max)
+    }
     if(auto&&contract){
-      const preferred=c.d.campaigns.find(v=>v.name.toLowerCase()===contract.program+' sponsorship')
+      const preferred=campaign&&campaignsFor(contract.program)[0]
       if(preferred)campaign.value=preferred.id
       if(dates.from.value<contract.start_on)dates.from.value=contract.start_on
       if(contract.end_on&&dates.to.value>contract.end_on&&contract.end_on>=dates.from.value)dates.to.value=contract.end_on
-      dates.to.min=dates.from.value
+      if(dates.to.value&&dates.to.value<dates.from.value){
+        const until=applicableCycles(c.d.org_cycles||[],dates.from.value)[0]?.end_on
+        dates.to.value=[until,contract.end_on].filter(Boolean).sort()[0]||''
+      }
     }
-    showNotice()
+    const match=periods.find((p,i)=>!cycle.children[i].disabled&&p.start_on===dates.from.value&&p.end_on===dates.to.value)
+    cycle.value=match?.start_on||'custom'
+    displayPeriod()
   }
   function showNotice(){
     alert.replaceChildren()
-    const contract=c.contract.get(participant.key())
+    const contract=selectedContract()
     if(!contract||!dates.to.value)return
     const warn=ageNotice(c.ward.get(contract.beneficiary_id),contract.program,dates.to.value)
     if(warn)alert.append(warn)
   }
-  dates.to.oninput=showNotice
-  const shortcuts=node('div','rf-chips')
-  for(const p of periods.slice(0,3)){
-    shortcuts.append(btn(spanText(p),()=>{
-      dates.from.value=p.start_on
-      dates.to.value=p.end_on
-      dates.from.dispatchEvent(new Event('input',{bubbles:true}))
-      showNotice()
-    },'rf-chip'))
+  dates.to.oninput=()=>{
+    dates.from.setCustomValidity('')
+    showNotice()
   }
-  syncProgram(!base&&!opts.campaign_id)
-  s.body.append(block('Sponsorship period',participant,dates.view,shortcuts,alert,campaign))
+  syncProgram(linked||(!base&&!opts.campaign_id))
+  s.body.append(block('Sponsorship period',details||participant,periods.length?cycle:null,dates.view,alert,campaign))
   if(renew)s.body.prepend(node('p','rf-info','Renewing '+spanText(renew)+'. New pledges begin unpaid. Review dates and amounts before saving.'))
-  function pledgeFields(label,p,id){
+  function pledgeFields(label,p,id,action){
     const person=picker(label,donors,p?.donor_id||id)
     const value=amount('Pledge ('+c.org.currency+')',p?.amount_minor)
     const made=field('Commitment date',r?p?.made_on:c.today,'date')
-    const view=block(label,person,pair(value,made))
+    const view=node('section','rf-block rf-sponsor',sectionTitle(label,action),person.rfWrap,pair(made,value))
     const read=()=>({donor_id:person.selectedID(),amount_minor:asMinor(value),made_on:made.value||null})
     return {view,read,person}
   }
-  const prime=pledgeFields('Primary sponsor',existing[0],opts.donor_id)
-  const second=pledgeFields('Co-sponsor',existing[1],opts.co_donor_id)
-  const toggle=btn('',()=>{co(second.view.hidden);toggle.dispatchEvent(new Event('change',{bubbles:true}))})
+  const add=btn('Add co-sponsor',()=>toggle(true),'rf-add')
+  add.prepend(icon('plus'))
+  const remove=btn('Remove co-sponsor',()=>toggle(false),'rf-add')
+  remove.prepend(icon('close'))
+  const prime=pledgeFields('Primary sponsor',existing[0],opts.donor_id,add)
+  const second=pledgeFields('Co-sponsor',existing[1],opts.co_donor_id,remove)
+  function toggle(active){
+    co(active)
+    prime.view.dispatchEvent(new Event('change',{bubbles:true}))
+    if(active)second.person.focus()
+    else add.focus()
+  }
   function co(active){
+    add.hidden=active
     second.view.hidden=!active
     for(const input of second.view.querySelectorAll('input'))input.disabled=!active
-    toggle.textContent=active?'Remove co-sponsor':'+ Add co-sponsor'
-    toggle.setAttribute('aria-expanded',String(active))
   }
   co(!!(existing[1]||opts.co_donor_id))
-  s.body.append(prime.view,second.view,node('div','rf-row-actions',toggle))
+  s.body.append(prime.view,second.view)
   s.bind(r?'Save':renew?'Renew sponsorship':'Create',()=>{
-    const enrollment_id=participant.selectedID(), contract=c.contract.get(enrollment_id)
+    const enrollment_id=linked?e.id:participant.selectedID(), contract=c.contract.get(enrollment_id)
     const period=dates.read()
     const clash=c.d.sponsorships.find(other=>other.id!==r?.id&&other.beneficiary_id===contract.beneficiary_id&&other.start_on<=period.end_on&&other.end_on>=period.start_on)
-    if(clash)invalid(dates.from,'This period overlaps the sponsorship for '+spanText(clash)+'.')
+    if(clash)invalid(dates.view.hidden?cycle:dates.from,'This period overlaps the sponsorship for '+spanText(clash)+'.')
     const pledges=[prime.read()]
     if(!second.view.hidden){
       pledges.push(second.read())
       if(pledges[0].donor_id===pledges[1].donor_id)invalid(second.person,'Choose a different co-sponsor.')
     }
-    return {...versionOf(r),enrollment_id,...period,campaign_id:campaign.value,pledges}
+    return {...versionOf(r),enrollment_id,...period,campaign_id:linked?fixedCampaign.id:campaign.value,pledges}
   },null,base?()=>c.open('sponsorship',base.id):null)
 }
 
