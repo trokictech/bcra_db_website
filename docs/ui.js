@@ -322,6 +322,47 @@ function changeStatus(org){
   f.prepend(el('p','',org.archived?'Restoring gives members access again with their previous roles.':'Archiving suspends access and preserves existing records and assignments.'),field('Type the exact organization name to confirm','confirm-name',confirm))
   modal.showModal()
 }
+const roleScopes={
+  staff:'Staff can edit donors, beneficiaries and sponsorships, manage the directory and roll over cycles. They can’t record donations or apply payments.',
+  treasurer:'Treasurers can record donations and apply payments to pledges. They can view profiles and sponsorships but can’t edit them or roll over cycles.',
+  admin:'Admins have all Staff and Treasurer permissions. They can also invite staff and treasurers, change their roles and revoke their access.'
+}
+function compareRoles(){
+  const columns=Object.keys(roleScopes)
+  const permissions=[
+    ['View records, notes and reports',columns],
+    ['Export CSV files without notes',columns],
+    ['Add and edit donors and beneficiaries',['staff','admin']],
+    ['Manage contracts, sponsorships and pledges',['staff','admin']],
+    ['Manage cities, managers and local organizations',['staff','admin']],
+    ['Roll over sponsorship cycles',['staff','admin']],
+    ['Record donations',['treasurer','admin']],
+    ['Apply payments to pledges',['treasurer','admin']],
+    ['Manage Staff and Treasurer access',['admin']]
+  ]
+  function heading(text,scope){
+    const th=el('th','',text)
+    th.scope=scope
+    return th
+  }
+  const header=el('tr','',heading('In this organization','col'))
+  for(const role of columns)header.append(heading(roles[role],'col'))
+  const body=el('tbody')
+  for(const [label,allowed] of permissions){
+    const row=el('tr','',heading(label,'row'))
+    for(const role of columns){
+      const yes=allowed.includes(role)
+      const cell=el('td',yes?'allowed':'',yes?'Yes':'No')
+      cell.dataset.role=roles[role]
+      row.append(cell)
+    }
+    body.append(row)
+  }
+  const table=el('table','',el('thead','',header),body)
+  table.setAttribute('aria-label','Role permissions in this organization')
+  return el('details','role-comparison',el('summary','','Compare roles',icon('down')),table,
+    el('p','','The site owner has Admin access across all organizations. Only the site owner can change who serves as admin, create, archive or restore organizations, and import BCRA history.'))
+}
 function roleSelect(value,canAppoint){
   const options=value==='admin'?{'':'Change role'}:{}
   options.staff=roles.staff
@@ -336,8 +377,8 @@ function showPeople(org){
   modal.showModal()
   const admin=el('section','org-admin'), list=el('div','people-list'), add=el('form','add-person')
   const overview=directory.site_owner
-    ?'As site owner, you oversee all organizations. Each can have one admin who manages staff and treasurers.'
-    :'You manage staff and treasurers here. Only the site owner can change the organization admin.'
+    ?'As site owner, you can assign one admin per organization.'
+    :'You can manage staff and treasurers here. Only the site owner can change the organization admin.'
   ctx.body.append(el('p','access-guide',overview),ctx.feedback,admin,list,add)
   let loadId=0, canAppoint=false
   function personRow({email,role,pending}){
@@ -349,6 +390,8 @@ function showPeople(org){
     }
     const choice=roleSelect(role,canAppoint)
     choice.setAttribute('aria-label','Role for '+email)
+    const scope=el('p','role-summary')
+    scope.setAttribute('aria-live','polite')
     const initial=choice.value
     const edit=button('Save','primary',()=>{
       const desired=choice.value
@@ -361,10 +404,11 @@ function showPeople(org){
     choice.onchange=()=>{
       edit.hidden=choice.value===initial
       if(resend)resend.hidden=!edit.hidden
+      scope.textContent=edit.hidden?'':roleScopes[choice.value]
     }
     row.append(choice,edit)
     if(resend)row.append(resend)
-    row.append(button('Revoke','small danger',()=>confirmGrant(email,'revoke',role)))
+    row.append(button('Revoke','small danger',()=>confirmGrant(email,'revoke',role)),scope)
     return row
   }
   function render(people){
@@ -392,14 +436,18 @@ function showPeople(org){
     list.replaceChildren(el('h3','','Staff and treasurers'))
     list.hidden=!members.length
     for(const member of members)list.append(personRow(member))
-    const title=el('h3'), explanation=el('p')
+    const title=el('h3'), explanation=el('p','role-summary')
+    explanation.id='member-role-summary'
+    explanation.setAttribute('aria-live','polite')
+    explanation.setAttribute('aria-atomic','true')
+    role.setAttribute('aria-describedby',explanation.id)
     role.onchange=()=>{
-      const appointing=role.value==='admin'
-      title.textContent=appointing?'Assign admin':'Add person'
-      explanation.textContent=appointing?'Enter the email address of the person who will administer this organization.':'Review the address and role before sending an invitation or granting access.'
+      title.textContent=role.value==='admin'?'Assign admin':'Add person'
+      explanation.textContent=roleScopes[role.value]
     }
     role.onchange()
-    add.replaceChildren(title,explanation,el('div','group',field('Email address','member-email',email),field('Role','member-role',role)),el('div','actions',el('button','primary','Review access')))
+    add.replaceChildren(title,el('div','group',field('Email address','member-email',email),field('Role','member-role',role)),
+      explanation,el('div','actions',compareRoles(),el('button','primary','Review access')))
     add.onsubmit=e=>{
       e.preventDefault()
       const address=email.value.trim().toLowerCase()
@@ -412,11 +460,7 @@ function showPeople(org){
         message(ctx.feedback,'This person already has a role. Use the controls beside their email to change it.',true)
         return
       }
-      const desired=role.value
-      if(desired==='admin')email.value=''
-      role.value='staff'
-      role.onchange()
-      confirmGrant(address,desired,person?.role || 'none')
+      confirmGrant(address,role.value,person?.role || 'none')
     }
     admin.hidden=add.hidden=false
   }
@@ -455,7 +499,8 @@ function showPeople(org){
   function confirmResend(email,role){
     if(!directory.site_owner && role==='admin')return
     const check=openDialog('Resend invitation?',org,review)
-    check.body.append(el('p','','Send a new invitation to ',el('strong','email',email),' for the ',roles[role],' role?'))
+    check.body.append(el('p','','Send a new invitation to ',el('strong','email',email),' for the ',roles[role],' role?'),
+      el('p','role-summary',roleScopes[role]))
     operation(check,'Resend invitation',async()=>{
       await invite(email,role)
       review.close()
@@ -472,8 +517,10 @@ function showPeople(org){
     const explanation=revoke?'This removes access or cancels the pending invitation for this organization only.':
       adding?'Verified users who already have a password get access immediately. New users receive an email invitation to set a password.':
       'This changes the role for this organization only. No new invitation will be sent.'
-    check.body.append(summary,el('p','',explanation))
-    if(role==='admin')check.body.append(el('p','','This person will manage staff and treasurers for this organization. You retain site owner access.'))
+    check.body.append(summary)
+    if(!revoke)check.body.append(el('p','role-summary',roleScopes[role]))
+    check.body.append(el('p','',explanation))
+    if(role==='admin')check.body.append(el('p','','You retain site owner access.'))
     if(previous==='admin')check.body.append(el('p','','The administrator role will be vacant until you appoint someone else.'))
     operation(check,revoke?'Revoke access':adding?'Add and invite':'Confirm access',async()=>{
       try{

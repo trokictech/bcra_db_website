@@ -75,7 +75,7 @@ button{padding:var(--action-padding);display:inline-flex;align-items:center;just
 :is(.ws-buttons,.record-tools,.record-pager,.record-empty,.selected-bar,.actions,.cluster,.ac-buttons,.rf-actions,
   .rf-row-actions,.rf-split-size,.cycle-bar,.cycle-foot,.tools,.person,.setting-list) button,
 button:is(.primary,.danger,.cancel,.small,.rf-back,.rf-split-add,.ac-link,.ac-segment,.rf-add-contract,.rf-promote,.rf-add,.rf-more,
-  .rf-period-toggle,.rf-note-toggle,.dir-manage,.dir-add,.org-back,.back),button:where(:not([class]),[class=""]),.appearance button,#exit,.login form>.bare,.rf-past summary,input::file-selector-button{
+  .rf-period-toggle,.rf-note-toggle,.dir-manage,.dir-add,.org-back,.back),button:where(:not([class]),[class=""]),.appearance button,#exit,.login form>.bare,.rf-past summary,.role-comparison summary,input::file-selector-button{
   font-size:var(--action-size);font-weight:var(--action-weight);line-height:var(--action-line);
   letter-spacing:var(--action-spacing);text-transform:uppercase
 }
@@ -284,7 +284,26 @@ dialog[aria-busy=true] .dialog-body{opacity:.75}
 .admin-vacancy p{flex:1 1 220px}
 .wide .dialog-body>.status{margin-top:var(--space-md)}
 .add-person{margin-top:var(--space-xl);padding-top:var(--space-xl);border-top:1px solid var(--border)}
-.add-person p{font-size:.86rem;margin-top:5px}
+.add-person p,.role-summary{font-size:var(--table-size)}
+.person .role-summary{flex-basis:100%}
+.person .role-summary:empty{display:none}
+.add-person .actions{margin-top:var(--space-md)}
+.role-comparison{margin-right:auto;min-width:0}
+.role-comparison[open]{flex-basis:100%}
+.role-comparison summary{display:flex;align-items:center;gap:var(--space-sm);width:fit-content;min-height:var(--control-height);cursor:pointer;list-style:none;color:var(--green)}
+.role-comparison summary::-webkit-details-marker{display:none}
+.role-comparison summary:hover{text-decoration:underline}
+.role-comparison summary svg{width:14px;height:14px}
+.role-comparison[open] summary svg{transform:rotate(180deg)}
+.role-comparison table{width:100%;border-spacing:0;overflow:hidden;border:1px solid var(--border);border-radius:var(--radius-control);font-size:var(--filter-size);line-height:1.4;margin:var(--space-sm) 0 var(--space-md)}
+.role-comparison :is(th,td){text-align:center;padding:var(--space-sm) var(--space-md)}
+.role-comparison th:first-child{text-align:left}
+.role-comparison thead{background:var(--banner);color:var(--header-ink)}
+.role-comparison tbody th{font-weight:500}
+.role-comparison tbody :is(th,td){border-top:1px solid var(--line)}
+.role-comparison td{color:var(--muted)}
+.role-comparison td.allowed{color:var(--green);font-weight:var(--section-weight)}
+.role-comparison p{margin-bottom:var(--space-sm)}
 .group{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,30%);gap:var(--space-md)}
 .summary-list{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--space-md);margin-top:var(--space-xl);font-size:.92rem}
 dt{color:var(--muted)}
@@ -334,6 +353,11 @@ dd{font-weight:600;overflow-wrap:anywhere;margin-left:0;text-align:right}
   .group{display:block}
 }
 @media(max-width:560px){
+  .role-comparison thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .role-comparison tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .role-comparison tbody th{grid-column:1/-1;background:var(--soft);font-weight:var(--label-weight)}
+  .role-comparison tbody td{padding:var(--space-xs) 0 var(--space-sm);border:0}
+  .role-comparison td::before{content:attr(data-role);display:block;font-size:var(--secondary-size);color:var(--muted);font-weight:500}
   .bar{position:relative;padding-bottom:45px}
   #identity{position:absolute;left:0;bottom:13px;max-width:100%;gap:var(--space-sm);display:flex;align-items:center;line-height:1.2}
   #identity small{flex-shrink:0}
