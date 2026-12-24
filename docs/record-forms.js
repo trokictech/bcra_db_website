@@ -43,6 +43,7 @@ function icon(name){
   const d={
     edit:'m16 4 4 4M4 16 17 3q1.6-1.6 3.5 0t0 3.5L7 20l-4 1 1-5Z',plus:'M12 5v14M5 12h14',
     close:'M6 6l12 12M6 18 18 6',next:'m9 6 6 6-6 6',
+    camera:'M3 6h4l2-3h6l2 3h4v14H3zM8 13a4 4 0 1 0 8 0 4 4 0 1 0-8 0Z',
     donor:'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM2 21a7 7 0 0 1 14 0M16 7l2 2 4-4',
     beneficiary:'M12 21S2 14 2 8a5.5 5.5 0 0 1 10-3.1A5.5 5.5 0 0 1 22 8c0 6-10 13-10 13Z',
     sponsorship:'m10 13 4-4m-6 1-3 3a4.24 4.24 0 0 0 6 6l3-3M16 14l3-3a4.24 4.24 0 0 0-6-6l-3 3',
@@ -319,8 +320,8 @@ function openSheet(ctx,type,title,mode){
   feedback.setAttribute('role','alert')
   const actions=node('div','rf-actions')
   const headline=node('div','rf-headline',heading)
-  const form=node('form','rf-shell',node('div','rf-head',
-    node('div','rf-head-content',node('div','rf-type',icon(type),mode),headline),close),
+  const headingArea=node('div','rf-head-content',node('div','rf-type',icon(type),mode),headline)
+  const form=node('form','rf-shell',node('div','rf-head',headingArea,close),
     body,node('div','rf-bottom',feedback,actions))
   form.autocomplete='off'
   form.method='post'
@@ -450,7 +451,7 @@ function openSheet(ctx,type,title,mode){
     dialog.showModal()
     heading.focus({preventScroll:true})
   }
-  return {body,headline,actions,bind,inline,present,go,buttonFor,leave}
+  return {body,headline,actions,bind,inline,present,go,buttonFor,leave,headingArea}
 }
 
 /* Keep the original nodes, event handlers and scroll position on Cancel. */
@@ -516,6 +517,7 @@ function directoryLink(c,s,r,[key,label,table,target]){
 
 function profileFields(c,s,type,r,review){
   const donor=type==='donor'
+  const family=!donor&&r.kind==='family'
   const dl=node('dl','rf-facts rf-contact')
   const details=[]
   function detail(key,label,value=r[key]){
@@ -531,16 +533,21 @@ function profileFields(c,s,type,r,review){
     detail('company','Company')
     detail('legacy_id','Donor ID')
     detail('qbid','QuickBooks ID')
-  }else if(r.kind==='family'){
-    detail('adults','Adults',r.adults??'Not recorded')
-    detail('children','Children',r.children??'Not recorded')
+  }else if(family){
+    detail('responsible_party','Responsible party')
+    detail('responsible_relationship','Relationship')
   }else detail('dob','Date of birth',r.dob?together(dateText(r.dob),
     !review?.ageBand&&review?.age!=null?'Age '+review.age:null):null)
-  if(!donor)detail('city','City',directoryLink(c,s,r,directoryKeys[0]))
-  detail('email','Email')
+  if(!donor&&!family)detail('city','City',directoryLink(c,s,r,directoryKeys[0]))
   detail('phone','Phone')
+  detail('email','Email')
   if(donor)detail('city','City')
   detail('address','Address')
+  if(family)detail('city','City',directoryLink(c,s,r,directoryKeys[0]))
+  if(!donor&&!family&&(review?.program==='student'||r.occupation||r.affiliation)){
+    detail('occupation','Occupation')
+    detail('affiliation','Affiliation')
+  }
   detail('notes','Notes',profileNote(r.notes))
   const title='Contact'
   const section=node('section','rf-block rf-details')
@@ -576,10 +583,9 @@ function profileFields(c,s,type,r,review){
     }
     const inputs={display_name:focus}
     for(const {key,label,slot} of fields){
-      const kind={email:r.email?'text':'email',phone:'tel',address:'textarea',notes:'textarea',
-        adults:'number',children:'number',dob:'date'}[key]||'text'
+      const kind={email:r.email?'text':'email',phone:'tel',address:'textarea',notes:'textarea',dob:'date'}[key]||'text'
       const limit={phone:100,email:320,address:1000,notes:8000}[key]||255
-      const attrs=kind==='date'?{max:c.today}:kind==='number'?{min:0,step:1}:{maxLength:limit}
+      const attrs=kind==='date'?{max:c.today}:{maxLength:limit}
       if(kind==='textarea')attrs.rows=key==='notes'?3:2
       if(key==='email')attrs.inputMode='email'
       const input=field(label,r[key],kind,attrs)
@@ -590,7 +596,6 @@ function profileFields(c,s,type,r,review){
       if(!focus.value.trim())invalid(focus,'Enter a name.')
       const values={...versionOf(r),...fieldsOf(inputs)}
       if(donor)return values
-      for(const key of ['adults','children'])if(values[key]!=null)values[key]=Number(values[key])
       const move=city.value!==original
       const destination=move?directory.read():null
       return {...values,section:'contact',kind:r.kind,...(move?{
@@ -606,6 +611,183 @@ function profileFields(c,s,type,r,review){
   }
 }
 
+/* Family information follows the person. Education follows a specific
+   enrollment so a promotion does not change an earlier school record. */
+function programDetails(c,s,record,active){
+  const program=active?.program||record.legacy_program
+  const family=record.kind==='family',student=program==='student'
+  const relative=[
+    ['contact_name',family?'Other contact':student?'Emergency contact':'Responsible party'],
+    ['contact_relationship','Relationship'],['contact_phone','Phone','tel'],['contact_email','Email','email']
+  ]
+  const household=[['adults','Adults','count'],['children','Children','count']]
+  const parents=[['mother','Mother'],['father','Father']]
+  const study=student?
+    [['school','School / university'],['field_of_study','Field of study'],['study_year','Year of study'],['gpa','GPA','grade']]:
+    [['school','School'],['study_year','School year']]
+  function group(key,title,rows){
+    const source=key==='education'?active:record
+    const header=sectionTitle(title)
+    const section=node('section','rf-block rf-program rf-'+key,header)
+    function fact([id,label]){
+      const value=source[id]
+      const secondary=id==='contact_relationship'?source.guardian_role:source[id+'_status']
+      const missing=value==null||value===''
+      const display=node('dd',missing?'rf-missing':'',missing?'Not recorded':String(value))
+      if(secondary)display.append(node('span','rf-secondary',secondary))
+      const entry=node('div','rf-detail',node('dt','',label),display)
+      entry.setAttribute('data-field',id)
+      return entry
+    }
+    const hasData=rows.flat().some(([id])=>source[id]!=null||source[id+'_status'])||
+      (key==='kin'&&source.guardian_role)
+    if(key==='kin'&&!hasData)section.append(node('p','rf-empty',student?
+      'No family or emergency contact recorded.':'No family or guardian recorded.'))
+    else for(const row of rows)section.append(node('dl','rf-facts rf-contact',...row.map(fact)))
+    s.body.append(section)
+    if(!c.canEdit)return
+    const pencil=sectionPencil(title.toLowerCase(),()=>s.inline(pencil,edit,record.id))
+    header.append(pencil)
+    function edit(slots){
+      const inputs={}
+      function input([id,label,type]){
+        const value=source[id]??''
+        const attrs=type==='count'?{min:0,max:2147483647,step:1}:type==='grade'?
+          {min:0,max:9999.99,step:.01}:{maxLength:type==='tel'?100:type==='email'?320:255}
+        const kind=type==='count'||type==='grade'?'number':type||'text'
+        const el=type==='status'?choice(label,[['','Not specified'],['Deceased','Deceased'],['Unknown','Unknown']],value,false):
+          field(label,String(value),kind,attrs)
+        inputs[id]=el
+        return el
+      }
+      const body=[sectionTitle(title)]
+      for(const row of rows){
+        for(let i=0;i<row.length;i+=2)body.push(pair(...row.slice(i,i+2).map(input)))
+        if(row===relative&&!family&&(!student||record.guardian_role))body.push(input(['guardian_role','Guardian role']).rfWrap)
+        if(row===parents)body.push(pair(input(['mother_status','Mother’s status','status']),input(['father_status','Father’s status','status'])))
+      }
+      slots.replace(s.body,section)
+      slots.replace(section,...body)
+      function read(){
+        const values=fieldsOf(inputs)
+        for(const id of ['adults','children','gpa'])if(values[id]!=null)values[id]=Number(values[id])
+        return {...versionOf(record),kind:record.kind,section:key,
+          ...(key==='education'?{enrollment_id:active.id}:{}),...values}
+      }
+      return {focus:Object.values(inputs)[0],read,options:()=>({})}
+    }
+  }
+  if(family)return group('household','Household',[household,relative])
+  if(active&&student)group('education','Education',[study])
+  group('kin',student?'Family & emergency contact':'Family & guardianship',[relative,parents])
+  if(active&&program==='orphan')group('education','Education',[study])
+}
+
+/* Canvas encoders can include an ICC profile even for an sRGB canvas.
+   Remove optional application and comment segments from this freshly
+   encoded thumbnail before measuring it. Do not touch the scan data. */
+export function portraitJpeg(encoded){
+  const bytes=atob(encoded)
+  const byte=i=>bytes.charCodeAt(i)
+  let out=bytes.slice(0,2)
+  if(byte(0)===255&&byte(1)===216)for(let pos=2;pos+4<bytes.length;){
+    if(byte(pos)!==255)break
+    const marker=byte(pos+1)
+    if(marker===218)return btoa(out+bytes.slice(pos))
+    const size=byte(pos+2)*256+byte(pos+3)
+    if(size<2||pos+size+2>=bytes.length)break
+    if((marker<224||marker>239)&&marker!==254)out+=bytes.slice(pos,pos+2+size)
+    pos+=size+2
+  }
+  throw Error('Unable to prepare this photo. Choose another image.')
+}
+
+/* A drawer fetches only its own portrait. Always re-encode selected files
+   locally so the original image and camera metadata stay on the device. */
+function profilePhoto(c,s,r){
+  const initials=r.display_name.trim().split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join('').toUpperCase()
+  const badge=node('span','rf-portrait',initials)
+  const photo=c.canEdit?btn(badge,()=>s.inline(photo,edit,r.id),'rf-avatar'):node('div','rf-avatar',badge)
+  if(c.canEdit){
+    photo.append(node('span','rf-camera',icon('camera')))
+    photo.setAttribute('aria-label','Edit profile photo')
+    photo.title='Edit profile photo'
+  }
+  s.headingArea.append(photo)
+  function canvas(){
+    const el=node('canvas')
+    el.width=el.height=320
+    el.setAttribute('aria-label','Profile photo')
+    return el
+  }
+  let saved
+  if(r.has_photo&&c.readPhoto){
+    saved=c.readPhoto(r.id).then(async result=>{
+      if(!result?.photo)return
+      const bytes=Uint8Array.from(atob(result.photo),v=>v.charCodeAt(0))
+      const bmp=await createImageBitmap(new Blob([bytes],{type:'image/jpeg'}))
+      const image=canvas()
+      image.getContext('2d').drawImage(bmp,0,0,320,320)
+      bmp.close()
+      badge.replaceChildren(image)
+      return image
+    }).catch(()=>{photo.title='Photo unavailable. Reopen this profile to retry.'})
+  }
+  function edit(slots){
+    const file=field('Profile photo','','file',{accept:'image/jpeg,image/png,image/webp'},'JPEG, PNG or WebP up to 10 MB. The preview shows the saved crop.')
+    const preview=node('div','rf-photo-preview',initials)
+    const note=node('p','rf-hint')
+    note.setAttribute('role','status')
+    let sequence=0,draft
+    saved?.then(image=>{if(!sequence&&image){
+      const copy=canvas()
+      copy.getContext('2d').drawImage(image,0,0)
+      preview.replaceChildren(copy)
+    }})
+    file.onchange=async()=>{
+      const selected=file.files[0]
+      if(!selected)return
+      const attempt=++sequence
+      draft=undefined
+      note.textContent='Preparing preview…'
+      try{
+        if(!['image/jpeg','image/png','image/webp'].includes(selected.type)||selected.size>10485760)
+          throw Error('Choose a JPEG, PNG or WebP image up to 10 MB.')
+        const bmp=await createImageBitmap(selected)
+        const image=canvas(),ctx=image.getContext('2d')
+        const side=Math.min(bmp.width,bmp.height)
+        ctx.fillStyle='#fff'
+        ctx.fillRect(0,0,320,320)
+        ctx.drawImage(bmp,(bmp.width-side)/2,(bmp.height-side)/2,side,side,0,0,320,320)
+        bmp.close()
+        if(sequence!==attempt)return
+        for(const quality of [.87,.75,.6,.45,.3,.18]){
+          const data=portraitJpeg(image.toDataURL('image/jpeg',quality).split(',')[1])
+          if(data&&atob(data).length<=32768){draft=data;break}
+        }
+        if(!draft)throw Error('Choose a smaller or less detailed photo.')
+        preview.replaceChildren(image)
+        note.textContent=''
+      }catch(error){
+        if(sequence===attempt)note.textContent=error.name==='Error'?error.message:'Unable to read this image. Choose another photo.'
+      }
+    }
+    const remove=r.has_photo&&btn('Remove photo',()=>{
+      sequence++
+      file.value=''
+      draft=null
+      preview.replaceChildren(initials)
+      file.dispatchEvent(new Event('input',{bubbles:true}))
+      note.textContent='Save to remove the photo.'
+    },'rf-note-toggle')
+    slots.replace(s.body,block('Profile photo',preview,file,note,remove))
+    return {focus:file,options:()=>({}),read(){
+      if(draft===undefined)throw Error(note.textContent||'Choose a photo first.')
+      return {...versionOf(r),kind:r.kind,section:'photo',photo:draft}
+    }}
+  }
+}
+
 /* One administration pencil for the current term. A historical term always
    keeps its own enrollment ID and cannot change directory assignments. */
 function administration(c,s,record,contracts,active,selectedId){
@@ -618,8 +800,7 @@ function administration(c,s,record,contracts,active,selectedId){
     const flag=contractFlags[band]
     return node('span','rf-contract-status'+(flag?' row-status flag-'+flag:''),contractLabels[band])
   }
-  const term=facts([['Contract status',status(active)],['Contract dates',active?coverageDates(active):null],
-    ...(active?.program==='student'?[['School',active.school||'Not recorded'],['GPA',active.gpa??'Not recorded']]:[])])
+  const term=facts([['Contract status',status(active)],['Contract dates',active?coverageDates(active):null]])
   term.className='rf-facts rf-contact rf-term'
   section.append(header,links,term)
   const edit=(trigger,e,includeAssignments)=>s.inline(trigger,slots=>{
@@ -635,7 +816,7 @@ function administration(c,s,record,contracts,active,selectedId){
     if(dates)fields.push(dates.view)
     const selected=()=>e?.program||program?.value
     let school,gpa
-    if(selected()==='student'||(add&&record.kind!=='family')){
+    if(!includeAssignments&&(selected()==='student'||(add&&record.kind!=='family'))){
       school=textField('School',e?.school,255)
       gpa=field('GPA',e?.gpa,'number',{min:0,max:9999.99,step:0.01})
       const study=pair(school,gpa)
@@ -672,8 +853,8 @@ function administration(c,s,record,contracts,active,selectedId){
       if((dateChange||add)&&contracts.some(other=>other!==e&&(!other.end_on||other.end_on>=period.start_on)&&
         (!period.end_on||other.start_on<=period.end_on)))invalid(dates.from,'These dates overlap another contract.')
       const details={program:selected(),...(e?{enrollment_id:e.id}:{}),...period,
-        school:selected()==='student'?school.value.trim()||null:null,
-        gpa:selected()==='student'&&gpa.value!==''?Number(gpa.value):null}
+        school:selected()==='student'?(school?school.value.trim():e?.school)||null:null,
+        gpa:selected()==='student'?(gpa?gpa.value===''?null:Number(gpa.value):e?.gpa==null?null:Number(e.gpa)):null}
       if(!changed)return {...identity,section:'contract',...details,...(add?{legacy_id:record.legacy_id??null}:{})}
       if(!dateChange&&details.school===(e.school||null)&&details.gpa===(e.gpa==null?null:Number(e.gpa)))
         return {...contact,section:'contact'}
@@ -706,7 +887,7 @@ function administration(c,s,record,contracts,active,selectedId){
     list.open=others.some(e=>e.id===selectedId)
     for(const e of others){
       const row=node('div','rf-previous',node('strong','',programNames[e.program]),coverageDates(e))
-      const study=together(e.school,e.gpa!=null?'GPA '+e.gpa:null)
+      const study=together(e.school,e.field_of_study,e.study_year,e.gpa!=null?'GPA '+e.gpa:null)
       if(study)row.append(node('span','rf-study',study))
       if(e.start_on>c.today||e.end_on>=c.today||c.enrollmentFields(record,e).contractSponsored)row.append(status(e))
       if(c.canEdit){
@@ -783,87 +964,214 @@ function profileHistory(title,rows,empty,action,build,keep=()=>false,unit=''){
 
 function sponsorshipHistory(c,s,sponsorships,grouped,action,mainProgram){
   const entries=sponsorships.map(r=>{
-    const pledges=grouped.get(r.id)||[]
-    const co=pledges.map(p=>p.donor_id).filter(id=>id!==r.primary_donor_id).sort()
-    const ids=[r.primary_donor_id,...co]
-    const group=JSON.stringify([r.enrollment_id,...ids])
+    const pledges=[...(grouped.get(r.id)||[])].sort((a,b)=>
+      Number(b.donor_id===r.primary_donor_id)-Number(a.donor_id===r.primary_donor_id))
+    const ids=[r.primary_donor_id,...pledges.map(p=>p.donor_id).filter(id=>id!==r.primary_donor_id)]
     const name=ids.map(id=>c.donor.get(id)?.display_name||'Unknown sponsor').join(' & ')
     const program=c.contract.get(r.enrollment_id)?.program
-    return {r,group,name,pledges,detail:program!==mainProgram?programNames[program]:null}
+    return {r,name,pledges,detail:program!==mainProgram?programNames[program]:null}
   })
-  return cycleHistory(c,s,entries,action,'No sponsorships recorded.')
+  return cycleHistory(c,s,entries,action,'No sponsorships recorded.',false)
 }
 
-/* A beneficiary sees both commitments. A donor sees only their own.
-   Number consecutive groups before folding paid rows so unrelated blocks
-   never join when the intervening sponsor or contract is hidden. */
-function cycleHistory(c,s,entries,action,empty){
-  let previous,group=0
-  const cycles=entries.map(entry=>{
-    if(entry.group!==previous){group++;previous=entry.group}
-    const pledged=total(entry.pledges),paid=total(entry.pledges,'allocated_minor')
-    return {...entry,group,pledged,paid,expanded:paid<pledged}
+/* Only mark a gap between known agreements in the same contract. A shorter
+   agreement, an overlapping record or an unresolved import is not a gap. */
+function missingCycles(c,entries,newer,older){
+  const schedule=c.d.org_cycles
+  const contract=c.contract.get(newer.enrollment_id)
+  if(!schedule?.length||!contract||newer.enrollment_id!==older.enrollment_id||
+     !older.end_on||older.end_on>=newer.start_on)return []
+  const review=(c.d.legacy_review||[]).filter(v=>v.beneficiary_id===older.beneficiary_id)
+  const gaps=[]
+  const first=Number(older.end_on.slice(0,4)),last=Number(newer.start_on.slice(0,4))
+  for(let year=first;year<=last;year++){
+    for(const cycle of applicableCycles(schedule,year+'-01-01')){
+      const {start_on:start,end_on:end}=cycle
+      if(Number(start.slice(0,4))!==year||start<=older.end_on||end>=newer.start_on||start<contract.start_on||
+         (contract.end_on&&end>contract.end_on)||end>c.today)continue
+      const overlaps=r=>(!r.start_on||r.start_on<=end)&&(!r.end_on||r.end_on>=start)
+      if(!entries.some(e=>overlaps(e.r))&&!review.some(overlaps))gaps.push(cycle)
+    }
+  }
+  return gaps.reverse()
+}
+
+/* The donor drawer supplies only that donor's commitments. Group those by
+   beneficiary. In the beneficiary drawer group each actual share by donor
+   ID, including sponsors who changed roles or returned after a break. */
+function cycleHistory(c,s,entries,action,empty,donorView=true){
+  const party=donorView?'Beneficiary':'Sponsor'
+  const count=(n,extra='')=>n.toLocaleString('en-CA')+extra+(n===1?' cycle':' cycles')
+  const header=sectionTitle('Sponsorship')
+  const list=node('div','rf-period-list')
+  const section=node('section','rf-block rf-history rf-periods rf-cycles',header,list)
+  if(!entries.length){
+    if(action)header.append(action)
+    list.append(node('p','rf-empty',empty))
+    return section
+  }
+  const groups=new Map()
+  const cycles=entries.map((entry,index)=>{
+    const {r,pledges,detail}=entry
+    const pledged=total(pledges),paid=total(pledges,'allocated_minor')
+    const shares=pledges.length?pledges:[null]
+    for(const p of shares){
+      const id=donorView?r.beneficiary_id:p?.donor_id||r.primary_donor_id
+      if(!groups.has(id)){
+        const person=(donorView?c.ward:c.donor).get(id)
+        const name=person?.display_name||'Unknown '+party.toLowerCase()
+        groups.set(id,{id,name,legacy:person?.legacy_id,pledged:0,paid:0,children:[]})
+      }
+      const group=groups.get(id)
+      const others=donorView?[]:pledges.filter(other=>other!==p)
+        .map(other=>c.donor.get(other.donor_id)?.display_name||'Unknown sponsor')
+      const child={r,pledged:Number(p?.amount_minor||0),paid:Number(p?.allocated_minor||0),
+        caption:together(detail,others.length?'With '+others.join(' & '):null)}
+      group.pledged+=child.pledged
+      group.paid+=child.paid
+      group.children.push(child)
+    }
+    return {...entry,pledged,paid,expanded:paid<pledged,compact:index<3||paid!==pledged||!pledged}
   })
+  const used=new Set(),repeated=new Set()
+  for(const group of groups.values()){
+    if(used.has(group.name))repeated.add(group.name)
+    used.add(group.name)
+    group.expanded=group.paid<group.pledged||!group.pledged
+  }
+  const hidden=cycles.filter(e=>!e.compact).length
+  const last=cycles.findLastIndex(e=>e.compact)
+  let all=false,byParty=false
+  const track=node('span','rf-track')
+  track.setAttribute('aria-hidden','true')
+  const cycleLabel=node('span','','By cycle'),partyLabel=node('span','','By '+party.toLowerCase())
+  cycleLabel.setAttribute('data-mode','cycle')
+  partyLabel.setAttribute('data-mode','sponsor')
+  const toggle=btn(cycleLabel,event=>{
+    const next=event?.target===partyLabel?true:event?.target===cycleLabel?false:!byParty
+    if(next===byParty)return
+    byParty=next
+    render()
+  },'rf-switch')
+  toggle.append(track,partyLabel)
+  toggle.setAttribute('role','switch')
+  toggle.setAttribute('aria-label','Group by '+party.toLowerCase())
+  list.id='rf-periods-'+(++serial)
+  toggle.setAttribute('aria-controls',list.id)
+  header.firstElementChild.append(node('span','rf-count',count(cycles.length)))
+  header.append(toggle)
+  if(action)header.append(action)
+  const more=btn('',()=>{
+    all=!all
+    const first=render()
+    const focus=first||more
+    focus.focus({preventScroll:true})
+    focus.scrollIntoView?.({block:'nearest'})
+  },'rf-period-toggle')
+  if(hidden){
+    more.setAttribute('aria-controls',list.id)
+    section.append(more)
+  }
   const labels=['Pledged','Paid','Due']
   function amounts(pledged,paid){
+    if(!pledged)return [node('span','rf-cycle-empty','No pledge')]
     return [pledged,paid,pledged-paid].map((amount,i)=>{
       const value=node('span',i===2?(amount?'rf-cycle-due':'rf-cycle-settled'):'',c.money(amount))
       value.setAttribute('data-label',labels[i])
       return value
     })
   }
-  function build(entry,prior,list){
-    const {r,group,name,detail,pledges,pledged,paid}=entry
-    if(!prior)list.append(node('div','rf-cycle-grid rf-cycle-header',...['Cycle',...labels].map(label=>node('span','',label))))
-    if(prior?.group!==group)
-      list.append(node('div','rf-period-title',node('strong','',name),detail?node('span','',detail):null))
-    const due=pledged-paid
-    const flag=!pledged?' flag-amber':!due?' rf-paid':paid?' rf-due flag-amber':' rf-due flag-red'
-    const period=btn('',()=>s.go('sponsorship',r.id),'rf-period rf-cycle-grid'+flag)
+  const flag=(pledged,paid)=>!pledged?' flag-amber':pledged===paid?' rf-paid':paid?' rf-due flag-amber':' rf-due flag-red'
+  const summary=(pledged,paid)=>pledged?'Pledged '+c.money(pledged)+', paid '+c.money(paid)+', due '+c.money(pledged-paid):'No pledge'
+  function periodLink(entry,caption,child=false){
+    const {r,pledged,paid}=entry
+    const period=btn('',()=>s.go('sponsorship',r.id),'rf-period rf-cycle-grid'+flag(pledged,paid)+(child?' rf-cycle-child':''))
+    period.setAttribute('aria-label',together('Open sponsorship',caption,spanText(r),summary(pledged,paid)))
+    const lead=node('span','rf-cycle-lead',coverageDates(r),caption?node('small','rf-cycle-caption',caption):null)
+    period.append(lead,...amounts(pledged,paid))
+    return period
+  }
+  function disclosure(state,button,panel){
+    panel.id='rf-shares-'+(++serial)
+    button.setAttribute('aria-controls',panel.id)
+    function update(){
+      button.setAttribute('aria-expanded',String(state.expanded))
+      panel.hidden=!state.expanded
+    }
+    button.onclick=()=>{state.expanded=!state.expanded;update()}
+    update()
+  }
+  function cycleRow(entry){
+    const {r,name,detail,pledges}=entry
+    const period=periodLink(entry,together(name,detail))
     const row=node('div','rf-cycle-item',period)
-    const context=together(name,detail,spanText(r))
-    period.setAttribute('aria-label',together('Open sponsorship',context,pledged?
-      'Pledged '+c.money(pledged)+', paid '+c.money(paid)+', due '+c.money(due):'No pledge'))
-    period.append(coverageDates(r))
-    if(pledged)period.append(...amounts(pledged,paid))
-    else period.append(node('span','rf-cycle-empty','No pledge'))
     if(pledges.length<2){
       period.append(icon('next'))
       return row
     }
-
-    /* Keep the disclosure separate from the link to the full agreement.
-       The disclosure preference survives expanding the older cycles. */
     const shares=node('div','rf-cycle-shares')
-    shares.id='rf-shares-'+(++serial)
-    const toggle=btn(icon('next'),()=>{
-      entry.expanded=!entry.expanded
-      disclose()
-    },'rf-cycle-toggle')
-    toggle.setAttribute('aria-controls',shares.id)
-    toggle.setAttribute('aria-label',together('Sponsor breakdown',context))
-    function disclose(){
-      toggle.setAttribute('aria-expanded',String(entry.expanded))
-      shares.hidden=!entry.expanded
-    }
-    disclose()
-    const sorted=[...pledges].sort((a,b)=>Number(b.donor_id===r.primary_donor_id)-Number(a.donor_id===r.primary_donor_id))
-    const names=sorted.map(p=>c.donor.get(p.donor_id)?.display_name||'Unknown sponsor')
-    for(const [i,p] of sorted.entries()){
+    const breakdown=btn(icon('next'),null,'rf-cycle-toggle')
+    breakdown.setAttribute('aria-label',together('Sponsor breakdown',name,detail,spanText(r)))
+    disclosure(entry,breakdown,shares)
+    const names=pledges.map(p=>c.donor.get(p.donor_id)?.display_name||'Unknown sponsor')
+    for(const [i,p] of pledges.entries()){
       const role=p.donor_id===r.primary_donor_id?'Primary':'Co-sponsor'
       const caption=names.indexOf(names[i])===names.lastIndexOf(names[i])?names[i]:together(names[i],role)
+      const pledged=Number(p.amount_minor),paid=Number(p.allocated_minor)
       const share=node('div','rf-cycle-grid rf-cycle-share'+(balance(p)>0?(paid?' flag-amber':' flag-red'):''),
-        node('span','',caption),...amounts(Number(p.amount_minor),Number(p.allocated_minor)))
+        node('span','',caption),...amounts(pledged,paid))
       share.setAttribute('role','group')
-      share.setAttribute('aria-label',together(role,names[i],'Pledged '+c.money(p.amount_minor),
-        'Paid '+c.money(p.allocated_minor),'Due '+c.money(balance(p))))
+      share.setAttribute('aria-label',together(role,names[i],summary(pledged,paid)))
       shares.append(share)
     }
-    row.append(toggle,shares)
+    row.append(breakdown,shares)
     return row
   }
-  const section=profileHistory('Sponsorship',cycles,empty,action,build,entry=>entry.pledged!==entry.paid||!entry.pledged,'cycle')
-  section.className+=' rf-cycles'
+  function partyRow(group){
+    const {name,children,pledged,paid}=group
+    const label=repeated.has(name)?together(name,group.legacy||String(group.id).slice(-8)):name
+    const lead=node('span','rf-cycle-lead',node('strong','',label),icon('next'),node('small','rf-cycle-caption',count(children.length)))
+    const button=btn(lead,null,'rf-period rf-cycle-grid rf-group-toggle'+flag(pledged,paid))
+    button.setAttribute('aria-label',together(label,count(children.length),summary(pledged,paid)))
+    button.append(...amounts(pledged,paid))
+    const panel=node('div','rf-cycle-children')
+    disclosure(group,button,panel)
+    for(const child of children){
+      const period=periodLink(child,child.caption,true)
+      period.append(icon('next'))
+      panel.append(period)
+    }
+    return node('div','rf-cycle-item',button,panel)
+  }
+  function render(){
+    toggle.setAttribute('aria-checked',String(byParty))
+    more.hidden=byParty
+    more.setAttribute('aria-expanded',String(all))
+    more.replaceChildren(all?'Show fewer cycles':'Show '+count(hidden,' more'),icon('next'))
+    list.replaceChildren(node('div','rf-cycle-grid rf-cycle-header',...[byParty?party:'Cycle',...labels].map(label=>node('span','',label))))
+    if(byParty){
+      for(const group of groups.values())list.append(partyRow(group))
+      return
+    }
+    let first,skipped=0
+    for(const [i,entry] of cycles.entries()){
+      if(!all&&i>last)break
+      if(!donorView&&i){
+        for(const gap of missingCycles(c,entries,cycles[i-1].r,entry.r))
+          list.append(node('div','rf-cycle-gap',coverageDates(gap),node('span','','No sponsorship recorded')))
+      }
+      if(!all&&!entry.compact){skipped++;continue}
+      if(skipped){
+        list.append(node('div','rf-cycle-gap',skipped+' paid '+(skipped===1?'cycle':'cycles')+' hidden'))
+        skipped=0
+      }
+      const row=cycleRow(entry)
+      list.append(row)
+      if(!entry.compact&&!first)first=row.firstElementChild
+    }
+    return first
+  }
+  render()
   return section
 }
 
@@ -925,7 +1233,7 @@ function profile(c,s,type,record,defaults){
       const r=sponsor.get(p.sponsorship_id)
       const role=r.primary_donor_id===record.id?'Primary':'Co-sponsor'
       const name=ward.get(r.beneficiary_id)?.display_name||'Unknown beneficiary'
-      return {r,pledges:[p],name,group:JSON.stringify([r.beneficiary_id,r.enrollment_id,role]),
+      return {r,pledges:[p],name,
         detail:together(programNames[contract.get(r.enrollment_id)?.program],role)}
     }).sort((a,b)=>b.r.start_on.localeCompare(a.r.start_on)||a.name.localeCompare(b.name))
     const outstanding=pledges.reduce((sum,p)=>sum+balance(p),0)
@@ -963,13 +1271,15 @@ function profile(c,s,type,record,defaults){
       body.append(node('p','rf-age-notice row-status '+(reached?'flag-red':'flag-amber'),
         'Age '+review.age+' · '+birthday))
     }
-    profileFields(c,s,type,record,review)
+    if(record.kind==='person')profilePhoto(c,s,record)
     administration(c,s,record,contracts,active,defaults.enrollment_id)
     let action
     if(canEdit){
       action=shortcut('Add sponsorship','sponsorship',active?nextCoverage(c,active,sponsorships):{beneficiary_id:record.id})
     }
     body.append(sponsorshipHistory(c,s,sponsorships,grouped,action,active?.program))
+    profileFields(c,s,type,record,review)
+    programDetails(c,s,record,active)
   }else if(type==='sponsorship'){
     const pledges=c.commitments(record)
     const e=contract.get(record.enrollment_id)

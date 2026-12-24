@@ -1,7 +1,7 @@
-import {openAssignments,symbol} from './assignments.js?v=drawer11'
-import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=drawer11'
+import {openAssignments,symbol} from './assignments.js?v=drawer12'
+import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=drawer12'
 import {records,reviewLegacy,directoryRecords,assignCities} from './connection.js?v=cycles5'
-import {openRecord,contractLabels,contractFlags,contractBand} from './record-forms.js?v=drawer11'
+import {openRecord,contractLabels,contractFlags,contractBand} from './record-forms.js?v=drawer12'
 import {tables,labels,ageLimits,sum,localDay,anniversary,summarize,dateShortcuts,hasNotes,changeProgram,filterCounts,filterRows,sortRows,share,csv} from './ledger.js?v=stripes9'
 import {renewalReview,rolloverReview} from './renewals.js?v=stripes9'
 
@@ -348,7 +348,8 @@ export function mountWorkspace(root,org,back){
     }finally{if(!stale()){refresh.disabled=false;tablePanel.removeAttribute('aria-busy')}}
   }
   function showLinked(kind,id){go('beneficiary',{[directoryKinds[kind].ref]:id})}
-  const context=()=>({org,data,money,today,open,save,showLinked})
+  const context=()=>({org,data,money,today,open,save,showLinked,
+    readPhoto:id=>records('photo',{org_id:org.id,id})})
   function open(k,id=null,defaults={}){
     if(stopped||writing||!data||refresh.disabled)return
     if(directoryKinds[k])openDirectory(context(),k,id,defaults)
