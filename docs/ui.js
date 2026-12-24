@@ -1,36 +1,11 @@
+import {icon} from './icons.js?v=glyphs1'
 import {openLegacy} from './history.js?v=palette1'
 import {login, logout, call, resume, site, finishInvite, sendInvite} from './connection.js?v=cycles5'
-import {mountWorkspace} from './workspace.js?v=pickers1'
+import {mountWorkspace} from './workspace.js?v=glyphs1'
 
+window.mountAppearance(icon)
 const $ = id => document.getElementById(id)
 const roles = {admin:'Admin', treasurer:'Treasurer', staff:'Staff', owner:'Site owner', none:'No access', revoke:'No access'}
-const icons = {
-  settings:'M9.6 3.1a1.8 1.8 0 0 1 1.8-1.6h1.2a1.8 1.8 0 0 1 1.8 1.6l.2 1.4 1.8 1 1.3-.6a1.8 1.8 0 0 1 2.3.7l.7 1.2a1.8 1.8 0 0 1-.5 2.4l-1.1.9v3.8l1.1.9a1.8 1.8 0 0 1 .5 2.4l-.7 1.2a1.8 1.8 0 0 1-2.3.7l-1.3-.6-1.8 1-.2 1.4a1.8 1.8 0 0 1-1.8 1.6h-1.2a1.8 1.8 0 0 1-1.8-1.6l-.2-1.4-1.8-1-1.3.6a1.8 1.8 0 0 1-2.3-.7l-.7-1.2a1.8 1.8 0 0 1 .5-2.4l1.1-.9v-3.8l-1.1-.9a1.8 1.8 0 0 1-.5-2.4L4 5.6a1.8 1.8 0 0 1 2.3-.7l1.3.6 1.8-1 .2-1.4Z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
-  mail:'M3 5h18v14H3z M3 6l9 7 9-7',
-  lock:'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3',
-  eye:'M2 12Q12 -3 22 12Q12 27 2 12Z M15 12a3 3 0 1 1 -6 0a3 3 0 1 1 6 0',
-  conceal:'M3 3l18 18 M9 5.4Q16 3 22 12l-3.6 4.3 M5.8 7.4 2 12q5 8 13 6.4',
-  arrow:'M3 12h17m-7-7 7 7-7 7',
-  back:'M21 12H4m7-7-7 7 7 7',
-  plus:'M4 12h16M12 4v16',
-  close:'M5 5l14 14M5 19 19 5',
-  shield:'M12 2Q7 5 4 5v7q0 6 8 10 8-4 8-10V5q-3 0-8-3 M9 12l2 2 4-4',
-  exit:'M10 4H4v16h6M9 12h12m-5-5 5 5-5 5',
-  organization:'M3 21h18M5 21V4h10v17m0-12h4v12M8 8h.5m3 0h.5m-4 4h.5m3 0h.5M9 21v-5h2v5',
-  people:'M2 20v-2a6 5 0 0 1 12 0v2 M8 10a3.5 3.5 0 1 1 0-7 3.5 3.5 0 1 1 0 7M16 4a3 3 0 1 1 0 6M16 13q6 0 6 7',
-  heart:'M12 21C10 19 2 13 2 8A5.3 5.3 0 0 1 12 6 5.3 5.3 0 0 1 22 8C22 13 14 19 12 21Z',
-  funds:'M3 6h18v13H3z M15 10h6v5h-6a2.5 2.5 0 0 1 0-5 M4 6l13-4v4',
-  archive:'M3 4h18v4H3zM5 8v12h14V8M10 12h4',
-  restore:'M5 5v5h5M5 10a8 8 0 1 1 1 7',
-}
-function icon(name) {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg')
-  const path = document.createElementNS(svg.namespaceURI,'path')
-  for (const [k,v] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':1.7,'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':true})) svg.setAttribute(k,v)
-  path.setAttribute('d',icons[name])
-  svg.append(path)
-  return svg
-}
 function el(tag, css='', ...content) {
   const n=document.createElement(tag)
   if (css) n.className=css

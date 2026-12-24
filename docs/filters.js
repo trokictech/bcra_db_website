@@ -1,3 +1,4 @@
+import {icon} from './icons.js?v=glyphs1'
 import {choicesOf,fold,selection} from './ledger.js?v=register1'
 
 let sequence=0
@@ -25,7 +26,7 @@ function element(tag,css,...children){
 export function multiFilter(key,title,options,change,{single=false,all=title}={}){
   const caption=element('span','multi-caption',captions[title]||title)
   const badge=element('span','filter-badge')
-  const slot=element('span','filter-slot',badge)
+  const slot=element('span','filter-slot',icon('down'),badge)
   slot.setAttribute('aria-hidden','true')
   if(!single)slot.setAttribute('data-capacity',String(options.length))
   const trigger=element('button','multi-trigger',caption,slot)

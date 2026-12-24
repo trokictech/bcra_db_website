@@ -1,10 +1,11 @@
-import {openAssignments,symbol} from './assignments.js?v=register1'
-import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=register1'
+import {icon as symbol} from './icons.js?v=glyphs1'
+import {openAssignments} from './assignments.js?v=glyphs1'
+import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=glyphs1'
 import {records,reviewLegacy,directoryRecords,assignCities} from './connection.js?v=cycles5'
-import {openRecord,contractLabels,contractFlags,contractBand} from './record-forms.js?v=register1'
+import {openRecord,contractLabels,contractFlags,contractBand} from './record-forms.js?v=glyphs1'
 import {tables,labels,ageLimits,sum,localDay,anniversary,summarize,dateShortcuts,hasNotes,changeProgram,choicesOf,selection,programContext,filterCounts,filterRows,sortRows,share,csv} from './ledger.js?v=register1'
-import {multiFilter} from './filters.js?v=pickers1'
-import {renewalReview,rolloverReview} from './renewals.js?v=pickers1'
+import {multiFilter} from './filters.js?v=glyphs1'
+import {renewalReview,rolloverReview} from './renewals.js?v=glyphs1'
 
 const views={
   sponsorship:['Sponsorships','New sponsorship','name program primary secondary start end period total paid due status','end',-1],
@@ -243,9 +244,7 @@ function registerHint(layout){
   }
   function column(title,detail){
     const item=value('About '+title,'column-help',detail)
-    const icon=el('span','','i')
-    icon.setAttribute('aria-hidden','true')
-    item.replaceChildren(icon)
+    item.replaceChildren(symbol('info'))
     return item
   }
   return {value,column,hide,scroll}
@@ -323,7 +322,7 @@ function sortControls(key,title,order,update,help){
 }
 function sortMenu(title,lines){
   const menu=el('dialog','sort-menu',...lines)
-  const trigger=iconButton('','right','sort-criterion sort-more',()=>{
+  const trigger=iconButton('','next','sort-criterion sort-more',()=>{
     menu.showModal()
     const box=trigger.getBoundingClientRect()
     const left=Math.min(box.left,document.documentElement.clientWidth-menu.offsetWidth-8)
@@ -547,7 +546,12 @@ export function mountWorkspace(root,org,back){
     }
     const controls=el('div','filter-row register-filters'),actions=primary
     actions.replaceChildren(refresh,iconButton('Export CSV','download','ws-export',exportView))
-    const reset=btn('Clear filters','clear-filters',()=>go(type,{}))
+    const reset=iconButton('','clear','clear-filters',()=>{
+      const sort=s.sort.filter(([key])=>key!=='household')
+      go(type,{limit:s.limit,sort:sort.length?sort:initial(type).sort,expanded:s.expanded})
+    })
+    reset.title='Clear all filters and search'
+    reset.setAttribute('aria-label',reset.title)
     const active=()=>Object.keys(s).filter(k=>!['sort','page','limit','expanded'].includes(k)&&s[k]).length
     const searchBox=el('div','ws-search',symbol('search'))
     const search=el('input','record-search')
@@ -557,9 +561,20 @@ export function mountWorkspace(root,org,back){
     search.value=s.q
     search.oninput=()=>update('q',search.value)
     searchBox.append(search)
-    const query=el('div','ws-query',searchBox,el('div','reset-slot',reset))
+    const query=el('div','ws-query',searchBox)
     const row=el('div','ws-tool-row',query,controls)
-    const showFilters=btn('Filters','filter-trigger',()=>{s.expanded=!s.expanded;renderTools()})
+    const datesRow=el('div','filter-row register-filters dates-filter')
+    datesRow.id='additional-record-filters'
+    const showFilters=btn('More filters','filter-trigger',()=>{
+      s.expanded=!s.expanded
+      syncExpansion()
+    })
+    showFilters.setAttribute('aria-controls',datesRow.id)
+    function syncExpansion(){
+      datesRow.hidden=!s.expanded
+      showFilters.setAttribute('aria-expanded',String(!!s.expanded))
+      showFilters.title=s.expanded?'Hide additional filters':'Show additional filters'
+    }
     const advancedBadge=el('span','filter-badge')
     const advancedSlot=el('span','filter-slot',symbol('filter'),advancedBadge)
     advancedSlot.setAttribute('aria-hidden','true')
@@ -568,13 +583,12 @@ export function mountWorkspace(root,org,back){
     if(type!=='donation'&&type!=='donor')extraKeys.push('note')
     const advancedCount=()=>Number(!!(s.from||s.to))+extraKeys.reduce((total,key)=>total+choicesOf(s[key]).length,0)
     function updateButtons(){
-      reset.hidden=!active()
+      reset.disabled=!active()
       const n=advancedCount()
       advancedBadge.hidden=!n
       advancedBadge.textContent=n?String(n):''
       showFilters.setAttribute('data-active',String(!!n))
-      showFilters.title=n?n+' advanced selection'+(n===1?'':'s'):'More filters'
-      showFilters.setAttribute('aria-description',showFilters.title)
+      showFilters.setAttribute('aria-description',n?n+' additional selection'+(n===1?'':'s')+' active':'No additional filters active')
       const cache=s.q?new WeakMap():undefined
       const matched=badRange()?null:filterRows(index[type],s,cache).length
       for(const refreshCounts of counters.values())refreshCounts(cache,matched)
@@ -625,6 +639,7 @@ export function mountWorkspace(root,org,back){
         filter('local_organization_id','All local organizations',directoryOptions('partner'))
       }
       if(s.note||index[type].some(hasNotes))controls.append(notes())
+      controls.append(reset)
       if(profile)actions.append(iconButton(views[type][1],'plus','primary',()=>open(type)))
       updateButtons()
       toolbar.replaceChildren(row)
@@ -664,7 +679,6 @@ export function mountWorkspace(root,org,back){
       open(type,null,single&&type!=='donation'?{program:single}:{})
     }))
     if(!canAdd(type)&&type==='report'&&payments)actions.append(iconButton('Record donation','plus','primary',()=>open('donation')))
-    const datesRow=el('div','filter-row register-filters dates-filter')
     if(type!=='donor'){
       const from=el('input'),to=el('input')
       from.type=to.type='date'
@@ -726,11 +740,11 @@ export function mountWorkspace(root,org,back){
     }
     if(datesRow.childElementCount){
       if(s.expanded===undefined)s.expanded=advancedCount()>0
-      showFilters.setAttribute('aria-expanded',String(!!s.expanded))
-      datesRow.hidden=!s.expanded
-      controls.append(showFilters)
+      syncExpansion()
+      controls.append(el('div','filter-actions',showFilters,reset))
       toolbar.replaceChildren(row,datesRow)
     }else{
+      controls.append(reset)
       toolbar.replaceChildren(row)
     }
     updateButtons()
@@ -1124,8 +1138,9 @@ export function mountWorkspace(root,org,back){
     }
     checkOverlap()
     if(rows.length<=25)return
-    const next=btn('Next →','small',()=>{s.page++;draw()})
-    const prev=btn('← Previous','small',()=>{s.page--;draw()})
+    const next=btn('Next','small',()=>{s.page++;draw()})
+    next.append(symbol('arrow'))
+    const prev=iconButton('Previous','back','small',()=>{s.page--;draw()})
     next.disabled=s.page+1>=pages;prev.disabled=!s.page
     const size=select('',[25,50,100].map(n=>[String(n),n+' per page']),String(s.limit),value=>{s.limit=Number(value);s.page=0;draw()})
     size.setAttribute('aria-label','Rows per page')

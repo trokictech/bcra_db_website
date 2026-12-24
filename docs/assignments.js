@@ -1,34 +1,6 @@
+import {icon as symbol} from './icons.js?v=glyphs1'
 import {fold} from './ledger.js?v=register1'
 
-const strokes={
-  sponsorship:'M9 15l6-6M7 11l-2 2a4.2 4.2 0 0 0 6 6l2-2m4-4 2-2a4.2 4.2 0 0 0-6-6l-2 2',
-  donor:'M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M8.5 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M17 4a4 4 0 0 1 0 7m1 4a5 5 0 0 1 4 5',
-  beneficiary:'M20.8 5.5a5.4 5.4 0 0 0-8-.3l-.8.8-.8-.8A5.4 5.4 0 0 0 3 12.3L12 21l9-8.7a5.4 5.4 0 0 0-.2-6.8Z',
-  donation:'M20 8H5a2 2 0 0 1 0-4h13v4M3 6v12q0 2 2 2h15V8m1 4h-5a2 2 0 0 0 0 4h5Z',
-  report:'M4 3v17h17M9 15v-5m5 5V5m5 10v-3',
-  review:'M6 4H4v17h16V4h-2M9 3h6v4H9zM8 12h8m-8 4h5',
-  city:'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 0-6 0 3 3 0 0 0 6 0Z',
-  manager:'M3 21v-2a6 6 0 0 1 6-6h3a6 6 0 0 1 6 6v2M14.5 6a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM17 11l2 2 4-5',
-  partner:'M2 21h20M4 21V4l10-2v19m0-13h6v13M8 7h2M8 11h2M8 15h2m7-3h.3m-.3 4h.3',
-  note:'M5 3h14a1 1 0 0 1 1 1v10l-7 7H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM13 21v-6a1 1 0 0 1 1-1h6M8 8h8M8 12h3',
-  rollover:'M4 7h13l-4-4m4 4-4 4M20 17H7l4 4m-4-4 4-4',
-  search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM15 15l6 6',
-  close:'M6 6l12 12M18 6 6 18',plus:'M5 12h14M12 5v14',right:'m9 6 6 6-6 6',
-  back:'M19 12H5m6-6-6 6 6 6',filter:'M3 6h6m4 0h8M3 17h10m4 0h4M9 4h4v4H9zm4 11h4v4h-4z',
-  refresh:'M20 11a8 8 0 1 0-2 6M20 4v7h-7',
-  download:'M4 15v5h16v-5M12 3v12m-5-5 5 5 5-5',
-  check:'M4 12l5 5L20 6',menu:'M3 6h18M3 12h18M3 18h18'
-}
-export function symbol(name){
-  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
-  const path=document.createElementNS(svg.namespaceURI,'path')
-  for(const [attr,value] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',
-    'stroke-width':1.8,'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':true,width:18,height:18}))
-    svg.setAttribute(attr,value)
-  path.setAttribute('d',strokes[name])
-  svg.append(path)
-  return svg
-}
 function node(tag,cls,...items){
   const e=document.createElement(tag)
   e.className=cls

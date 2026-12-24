@@ -1,5 +1,6 @@
-import {openAssignments,cityTags,symbol} from './assignments.js?v=register1'
-import {confirmDiscard,drawerTrail,editSlots,profileNote} from './record-forms.js?v=register1'
+import {icon as symbol} from './icons.js?v=glyphs1'
+import {openAssignments,cityTags} from './assignments.js?v=glyphs1'
+import {confirmDiscard,drawerTrail,editSlots,profileNote} from './record-forms.js?v=glyphs1'
 
 /* Shared directory data is scoped to the open organization. A manager is
    a field contact. Editing a contact never changes sign-in permissions. */
@@ -48,17 +49,8 @@ function action(caption,run,cls='small'){
   button.onclick=run
   return button
 }
-function glyph(path){
-  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
-  const stroke=document.createElementNS(svg.namespaceURI,'path')
-  for(const [key,value] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':1.8,
-    'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))svg.setAttribute(key,value)
-  stroke.setAttribute('d',path)
-  svg.append(stroke)
-  return svg
-}
 export function editPencil(caption,run){
-  const button=action(glyph('M15 5l4 4M4 20l4.8-1L20 7.8a2.8 2.8 0 0 0-4-4L4.9 15.1 4 20Z'),run,'dir-pencil')
+  const button=action(symbol('edit'),run,'dir-pencil')
   button.title=caption
   button.setAttribute('aria-label',caption)
   return button
@@ -297,7 +289,7 @@ export function openDirectory(ctx,kind,id=null,options={}){
     counter=action('View '+people.length.toLocaleString('en-CA')+' '+(people.length===1?'beneficiary':'beneficiaries'),
       ()=>leave(()=>ctx.showLinked(kind,id)),'dir-counter')
     counter.disabled=!people.length
-    counter.append(symbol('right'))
+    counter.append(symbol('next'))
     body.append(counter)
     if(isCity){
       factsBlock('Assignments',destinations)

@@ -1,5 +1,7 @@
+import {icon} from './icons.js?v=glyphs1'
 import {convertLegacy,readLegacyFiles,legacyFileNames} from './legacy-import.js?v=cycles5'
 
+window.mountAppearance(icon)
 const choose=document.getElementById('backup')
 const note=document.getElementById('feedback')
 const report=document.getElementById('report')

@@ -1,3 +1,4 @@
+import {icon} from './icons.js?v=glyphs1'
 import {ageAt,ageLimits,enrollmentReview,phase} from './ledger.js?v=register1'
 
 /* Organization-scoped records. A drawer receives a snapshot and writes only
@@ -38,24 +39,6 @@ function btn(label,onclick,cls='small'){
   el.type='button'
   el.onclick=onclick
   return el
-}
-function icon(name){
-  const d={
-    edit:'m16 4 4 4M4 16 17 3q1.6-1.6 3.5 0t0 3.5L7 20l-4 1 1-5Z',plus:'M12 5v14M5 12h14',
-    close:'M6 6l12 12M6 18 18 6',back:'M20 12H4m7-7-7 7 7 7',next:'m9 6 6 6-6 6',
-    camera:'M3 6h4l2-3h6l2 3h4v14H3zM8 13a4 4 0 1 0 8 0 4 4 0 1 0-8 0Z',
-    donor:'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM2 21a7 7 0 0 1 14 0M16 7l2 2 4-4',
-    beneficiary:'M12 21S2 14 2 8a5.5 5.5 0 0 1 10-3.1A5.5 5.5 0 0 1 22 8c0 6-10 13-10 13Z',
-    sponsorship:'m10 13 4-4m-6 1-3 3a4.24 4.24 0 0 0 6 6l3-3M16 14l3-3a4.24 4.24 0 0 0-6-6l-3 3',
-    donation:'M2 5h20v14H2zM2 9h20M6 14h5',promote:'M2 9l10-5 10 5-10 5zM6 11v6q6 5 12 0v-6M22 9v7',
-    search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM15 15l6 6'
-  }
-  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
-  const path=document.createElementNS(svg.namespaceURI,'path')
-  for(const [k,v] of Object.entries({viewBox:'0 0 24 24',stroke:'currentColor',fill:'none','stroke-width':1.7,'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':true}))svg.setAttribute(k,v)
-  path.setAttribute('d',d[name])
-  svg.append(path)
-  return svg
 }
 function invalid(input,text){
   input.focus()

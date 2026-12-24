@@ -3,11 +3,6 @@
   const key='bcra.appearance'
   const device=window.matchMedia('(prefers-color-scheme: dark)')
   const choices={system:'Match device',light:'Light',dark:'Dark'}
-  const symbols={
-    system:'M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM12 17v4M8 21h8',
-    light:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
-    dark:'M20.8 14.5A9 9 0 0 1 9.5 3.2 9 9 0 1 0 20.8 14.5Z'
-  }
   const controls=[]
   const root=document.documentElement
   let ready=false
@@ -35,7 +30,7 @@
   window.addEventListener('storage',event=>{
     if(event.key===key||event.key===null)choose(event.newValue)
   })
-  function control(value){
+  function control(value,icon){
     const button=document.createElement('button')
     button.type='button'
     button.className='theme-'+value
@@ -45,13 +40,7 @@
       choose(value==='system'&&preference==='system'?root.dataset.theme:value)
       try{localStorage.setItem(key,preference)}catch{}
     }
-    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
-    const path=document.createElementNS(svg.namespaceURI,'path')
-    for(const [name,attribute] of Object.entries({viewBox:'0 0 24 24',stroke:'currentColor',fill:'none',
-      'stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))svg.setAttribute(name,attribute)
-    path.setAttribute('d',symbols[value])
-    svg.append(path)
-    button.append(svg)
+    button.append(icon(value))
     if(value!=='system'){
       const caption=document.createElement('span')
       caption.textContent=choices[value]
@@ -60,16 +49,16 @@
     controls.push({button,value})
     return button
   }
-  document.addEventListener('DOMContentLoaded',()=>{
+  window.mountAppearance=icon=>{
     ready=true
     for(const slot of document.querySelectorAll('.appearance')){
       slot.setAttribute('role','group')
       slot.setAttribute('aria-label','Colour theme')
       const pair=document.createElement('div')
       pair.className='theme-pair'
-      pair.append(control('light'),control('dark'))
-      slot.append(control('system'),pair)
+      pair.append(control('light',icon),control('dark',icon))
+      slot.append(control('system',icon),pair)
     }
     paint()
-  })
+  }
 })()
