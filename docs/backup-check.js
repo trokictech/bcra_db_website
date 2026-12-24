@@ -1,4 +1,4 @@
-import {icon} from './icons.js?v=glyphs1'
+import {icon} from './icons.js?v=groupedFilters1'
 import {convertLegacy,readLegacyFiles,legacyFileNames} from './legacy-import.js?v=cycles5'
 
 window.mountAppearance(icon)

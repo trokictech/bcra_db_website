@@ -473,12 +473,25 @@ button:is(.multi-trigger,.filter-trigger)[aria-expanded=true]{outline:2px solid 
   width:15px;height:15px;flex:none;cursor:pointer;padding:0;margin:0;box-shadow:none;accent-color:var(--accent)
 }
 .multi-option:has(:focus-visible){outline:2px solid var(--focus);outline-offset:-2px}
-.multi-option .multi-label{overflow-wrap:anywhere}
+.multi-option .multi-label{display:grid;gap:1px;overflow-wrap:anywhere}
 .multi-option .multi-count{margin-inline-start:auto;color:var(--muted);font-size:var(--secondary-size)}
+/* Use the same rule for groups, standalone exceptions and date fields.
+   Search hides the entire section if it has no matching rows. */
+.multi-section:not(:has(>.multi-option:not([hidden]))){display:none}
+.multi-section:has(>.multi-option:not([hidden]))~.multi-section,
+.multi-option:not([hidden])~.multi-section,.multi-detail{
+  margin-top:5px;padding-top:5px;border-top:1px solid var(--border)
+}
 .multi-menu .multi-group{
-  padding:10px 9px 3px;text-transform:uppercase;color:var(--muted);
+  padding:5px 9px 3px;text-transform:uppercase;color:var(--muted);
   font-size:var(--action-size);letter-spacing:var(--action-spacing);font-weight:var(--action-weight)
 }
+.multi-detail{flex:none;padding:4px 9px 8px}
+.multi-detail .multi-group{padding:4px 0 6px}
+.multi-detail>.multi-filter{width:100%;min-width:0}
+.multi-detail .multi-trigger{justify-content:flex-start}
+.multi-detail .filter-slot{margin-inline-start:auto}
+.multi-detail .multi-trigger[data-active=true] .filter-slot svg{display:block}
 .multi-filter .multi-menu input.filter-search{
   width:100%;min-width:0;height:var(--control-height);padding:0 9px;margin:0 0 5px;flex:none;
   font-size:var(--input-size);background:var(--paper)
@@ -496,11 +509,10 @@ button:is(.multi-trigger,.filter-trigger)[aria-expanded=true]{outline:2px solid 
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;
   width:min(356px,100% - 16px);padding:14px;z-index:4
 }
-.dates-filter .multi-filter,.dates-filter .multi-trigger{width:100%;min-width:0}
+.dates-filter>.multi-filter,.dates-filter .multi-trigger{width:100%;min-width:0}
 .dates-filter .multi-trigger{justify-content:space-between}
 .dates-filter .multi-filter:last-child:nth-child(odd){grid-column:1/-1}
-.cycle-picker{width:min(348px,100% - 16px)}
-.cycle-picker .multi-label{display:grid;gap:1px}
+.cycle-picker,.contract-picker{width:min(348px,100% - 16px)}
 .option-dates{font-size:var(--secondary-size);color:var(--muted);font-variant-numeric:tabular-nums}
 .custom-range{
   flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;

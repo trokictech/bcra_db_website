@@ -311,7 +311,7 @@ function matchFields(state,keys){
   }
 }
 export function filterRows(rows,state,searchCache){
-  const {q,from,to,warning}=state
+  const {q,from,to,contractFrom,contractTo,warning}=state
   const exact=matchFields(state,exactFilters),linked=matchLinks(state)
   const payments=choicesOf(state.payment)
   const contracts=choicesOf(state.contract),eligibility=choicesOf(state.eligibility)
@@ -324,6 +324,14 @@ export function filterRows(rows,state,searchCache){
     if(payments.length&&!r.paymentStates?.some(value=>payments.includes(value)))return false
     if(warning&&!r.warning)return false
     if(contracts.length&&!contracts.some(value=>value===r.contract||(value==='year'?r.withinYear:value===r.expiry)))return false
+    /* Agreements have their own cycle dates. On the beneficiary register
+       the row itself holds the dates of the matching enrollment. */
+    if(contractFrom||contractTo){
+      const linkedContract='enrollment_id' in r
+      const start=linkedContract?r.contractStart:r.start
+      const end=linkedContract?r.contractEnd:r.end
+      if(!start||r.contract==='Missing'||!within(start,end,contractFrom,contractTo))return false
+    }
     if(eligibility.length&&!eligibility.some(value=>value===r.ageBand||value===r.limitCycle||
       (r.limitCycle&&value===r.limitCycle+r.limit)||matchesHousehold(r,value)))return false
     if(households.length&&!households.some(value=>matchesHousehold(r,value)))return false
@@ -344,7 +352,7 @@ export function filterRows(rows,state,searchCache){
     searchCache?.set(source,found)
     return found
   }
-  if(!from&&!to&&!contracts.length&&!choicesOf(state.program).length)return rows.filter(r=>matches(r))
+  if(!from&&!to&&!contractFrom&&!contractTo&&!contracts.length&&!choicesOf(state.program).length)return rows.filter(r=>matches(r))
   /* Keep one row per person. The displayed contract takes precedence when
      it qualifies. Otherwise use the newest matching enrollment, including
      the program and dates that the table and CSV will actually show. */

@@ -1,5 +1,5 @@
-import {icon as symbol} from './icons.js?v=glyphs1'
-import {fold} from './ledger.js?v=cycleView1'
+import {icon as symbol} from './icons.js?v=groupedFilters1'
+import {fold} from './ledger.js?v=groupedFilters1'
 
 function node(tag,cls,...items){
   const e=document.createElement(tag)
