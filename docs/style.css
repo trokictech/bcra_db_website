@@ -25,6 +25,11 @@
   --amber:#d69921;--orange:#d96d19;--blue:#2f5aaa;
   --warning:#88500b;--warning-bg:#fff2d5;--info:#215488;--info-bg:#e9f1fc;
   --shadow:rgba(22,24,33,.09);--scrim:rgba(4,5,9,.35);
+  /* BCRA's lily gold doubles as the dark accent. The three original
+     colours mark totals on white and form the figures on dark cards.
+     Pale cards use deeper shades for readable text. */
+  --bcra-gold:#fad288;--paid-mint:#69ddb0;--balance-coral:#ff898e;
+  --hero-pledged:#875a0f;--hero-paid:#08764f;--hero-due:#bf343d;
   /* Light banners. The same roles feed the shell, totals, table headings
      and drawer sections. Use the banner accent only on those backgrounds. */
   --header:#e1f0e9;--header-ink:#143d32;--gold:#17654e;--cover-caption:#375b4e;
@@ -42,9 +47,10 @@
   background:var(--paper);accent-color:var(--accent)
 }
 :root[data-theme=dark]{
-  --header:#151722;--header-ink:#fafbff;--gold:#efd39a;--cover-caption:#ced1de;
+  --header:#151722;--header-ink:#fafbff;--gold:var(--bcra-gold);--cover-caption:#ced1de;
   --tile:#202332;--banner:#2a2e40;--banner-edge:#343848;
-  --banner-muted:#c7cad8;--banner-accent:#f8fba6;--banner-warning:#ffca75;
+  --banner-muted:#c7cad8;--banner-accent:var(--bcra-gold);--banner-warning:#ffca75;
+  --hero-pledged:var(--bcra-gold);--hero-paid:var(--paid-mint);--hero-due:var(--balance-coral);
   --switch-track:#303345;--switch-face:var(--banner-accent);--switch-ink:var(--tile);
   --switch-dot-track:#62677c;
   --accent:var(--tile);--on-accent:var(--banner-accent);--accent-hover:#35394f;
@@ -119,16 +125,16 @@ svg{display:block;width:19px;height:19px;flex-shrink:0}
 .cover{position:relative;isolation:isolate;display:flex;flex-direction:column;overflow:hidden;color:var(--header-ink);background:var(--header);padding:clamp(36px,6vh,86px) clamp(32px,5vw,92px) 0}
 .brand{display:flex;align-items:center;gap:var(--space-md);color:var(--header-ink);font-weight:650;font-size:1.37rem;letter-spacing:.08em}
 .brand img{object-fit:contain}
-/* Reuse the BCRA mark as a single-colour silhouette on the mint header. */
+/* Tint one BCRA mark with the current header palette. */
 @supports (mask-image:url("./mark.svg")){
-  :root[data-theme=light] .brand img{display:none}
-  :root[data-theme=light] .brand::before{
+  .brand img{display:none}
+  .brand::before{
     content:"";width:53px;height:32px;flex:none;background:var(--gold);
     mask:url("./mark.svg") center / contain no-repeat
   }
-  :root[data-theme=light] .cover .brand::before{width:67px;height:40px}
+  .cover .brand::before{width:67px;height:40px}
   @media(max-width:740px){
-    :root[data-theme=light] :is(.cover,.bar) .brand::before{width:47px;height:27px}
+    :is(.cover,.bar) .brand::before{width:47px;height:27px}
   }
 }
 :root[data-theme=dark] .landscape,:root[data-theme=dark] .cards>.card:only-child::before{
@@ -392,10 +398,13 @@ dd{font-weight:600;overflow-wrap:anywhere;margin-left:0;text-align:right}
 .record-metrics .metric:hover:enabled{background:var(--banner);border-color:var(--header-focus)}
 .metric span,.metric small{display:flex;align-items:center;color:var(--banner-muted);font-size:.82rem;line-height:1.4;font-weight:600;gap:7px}
 .metric span svg{color:var(--banner-accent);width:16px;height:16px}
-.metric strong{font-variant-numeric:tabular-nums;font-size:clamp(1.25rem,1.84vw,1.86rem);font-weight:730;letter-spacing:-.04em;overflow-wrap:anywhere}
+.metric strong{font-size:clamp(1.25rem,1.84vw,1.86rem);font-weight:730;letter-spacing:-.04em;overflow-wrap:anywhere}
 .metric small{font-size:.735rem;font-weight:510}
-.metric:nth-child(3) strong{color:var(--banner-accent)}
-.metric:last-child strong{color:var(--banner-warning)}
+.amount-pledged{--figure:var(--hero-pledged);--mark:var(--bcra-gold)}
+.amount-paid{--figure:var(--hero-paid);--mark:var(--paid-mint)}
+.amount-due{--figure:var(--hero-due);--mark:var(--balance-coral)}
+.amount-unallocated{--figure:var(--banner-warning);--mark:var(--amber)}
+:is(.metric,.rf-metrics) strong{color:var(--figure,inherit);font-variant-numeric:tabular-nums}
 .data-panel{min-width:0;background:var(--paper);border:1px solid var(--border);border-radius:var(--radius-panel);overflow:hidden}
 .record-tools{padding:14px var(--space-xl)}
 /* Keep the search field on the left and wrap the filters as one group.
@@ -531,6 +540,14 @@ dialog.sort-menu{
 .record-totals :is(th,td){background:var(--soft);color:var(--ink);font-weight:750;border-top:1px solid var(--strong-border);border-bottom:0}
 .record-totals th{font-size:var(--label-size);letter-spacing:var(--action-spacing);text-transform:uppercase}
 .record-totals th span{position:sticky;left:var(--space-xl)}
+.record-totals .total-amount{
+  position:relative;display:inline-block;max-width:100%;vertical-align:middle;
+  padding-inline-start:calc(var(--stripe-width) + var(--space-sm));font-variant-numeric:tabular-nums
+}
+.record-totals .total-amount::before{
+  content:"";position:absolute;inset-inline-start:0;inset-block:0;
+  width:var(--stripe-width);border-radius:3px;background:var(--mark)
+}
 .records-grid .nowrap{white-space:nowrap}
 .record-empty{text-align:center;padding:55px var(--space-lg)}
 .record-empty p{margin:10px auto;max-width:50ch}
@@ -1180,7 +1197,6 @@ button.rf-note-toggle:hover:enabled{background:none;text-decoration:underline;te
 .rf-sheet .rf-metrics{--ink:var(--banner-muted);padding:11px var(--rf-inset);gap:var(--space-xs);border-radius:var(--radius-control)}
 .rf-sheet .rf-metrics>div{gap:3px;flex:1 1 0}
 .rf-sheet .rf-metrics strong{font-size:19px;font-weight:700}
-.rf-sheet .rf-metrics .has-balance strong{color:var(--banner-warning)}
 .rf-sheet .rf-age-row{
   display:flex;align-items:center;justify-content:space-between;gap:var(--space-sm);
   padding:11px 0;min-height:50px

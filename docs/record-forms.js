@@ -126,9 +126,6 @@ function facts(pairs){
     dl.append(node('div','',node('dt','',label),node('dd','',text)))
   return dl
 }
-function metrics(...pairs){
-  return node('div','rf-metrics',...pairs.map(([key,value])=>node('div','',node('span','',key),node('strong','',value))))
-}
 function row(title,sub,value,open){
   const body=node('span','rf-row-label',node('strong','',title),sub?node('small','',sub):null)
   const el=open?btn('',open,'rf-row'):node('div','rf-row')
@@ -1293,6 +1290,10 @@ function paymentReceipt(c,s,g,applied){
 function profile(c,s,type,record,defaults){
   const {d,donor,ward,contract,sponsor,pledge,campaign,gift,money,today,canEdit,canPay}=c
   const {body,actions,go,buttonFor}=s
+  function metrics(...figures){
+    return node('div','rf-metrics',...figures.map(([key,amount,role])=>
+      node('div','',node('span','',key),node('strong',amount>0?'amount-'+role:'',money(amount)))))
+  }
   function shortcut(label,t,opts){
     const button=buttonFor(label,t,null,opts,'rf-add')
     if(t==='sponsorship'){
@@ -1306,9 +1307,7 @@ function profile(c,s,type,record,defaults){
   const donorLink=id=>btn(donor.get(id)?.display_name||'Unknown donor',()=>go('donor',id),'rf-related')
   const funds=pledges=>{
     const pledged=total(pledges),paid=total(pledges,'allocated_minor')
-    const summary=metrics(['Pledged',money(pledged)],['Paid',money(paid)],['Outstanding',money(pledged-paid)])
-    if(pledged>paid)summary.lastElementChild.className='has-balance'
-    return summary
+    return metrics(['Pledged',pledged,'pledged'],['Paid',paid,'paid'],['Outstanding',pledged-paid,'due'])
   }
   body.className='rf-body rf-profile'
   if(type==='donor'){
@@ -1322,9 +1321,7 @@ function profile(c,s,type,record,defaults){
         detail:together(programNames[contract.get(r.enrollment_id)?.program],role)}
     }).sort((a,b)=>b.r.start_on.localeCompare(a.r.start_on)||a.name.localeCompare(b.name))
     const outstanding=pledges.reduce((sum,p)=>sum+balance(p),0)
-    const summary=metrics(['Donated',money(total(gifts))],['Pledged',money(total(pledges))],['Outstanding',money(outstanding)])
-    if(outstanding>0)summary.lastElementChild.className='has-balance'
-    body.append(summary)
+    body.append(metrics(['Donated',total(gifts),'paid'],['Pledged',total(pledges),'pledged'],['Outstanding',outstanding,'due']))
     profileFields(c,s,type,record)
     body.append(cycleHistory(c,s,promises,canEdit&&shortcut('Add sponsorship','sponsorship',{donor_id:record.id}),
       'No sponsorships for this donor.'))
@@ -1395,8 +1392,7 @@ function profile(c,s,type,record,defaults){
   }else if(type==='donation'){
     const allocations=d.donation_allocations.filter(a=>a.donation_id===record.id)
     const unallocated=balance(record)
-    const summary=metrics(['Allocated',money(record.allocated_minor)],['Unallocated',money(unallocated)])
-    if(unallocated>0)summary.lastElementChild.className='has-balance'
+    const summary=metrics(['Allocated',record.allocated_minor,'paid'],['Unallocated',unallocated,'unallocated'])
     const label=record.import_key?.startsWith('db_old:paid:')?'Legacy pledge settlement':
       allocations.length&&allocations.every(a=>a.pledge_id)?'Pledge payment':'Donation details'
     const details=financialFacts([['Donor',donorLink(record.donor_id)],['Received',dateText(record.received_on)],

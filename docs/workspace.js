@@ -1,7 +1,7 @@
 import {openAssignments,symbol} from './assignments.js?v=multi1'
-import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=multi1'
+import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=gold1'
 import {records,reviewLegacy,directoryRecords,assignCities} from './connection.js?v=cycles5'
-import {openRecord,contractLabels,contractFlags,contractBand} from './record-forms.js?v=multi1'
+import {openRecord,contractLabels,contractFlags,contractBand} from './record-forms.js?v=gold1'
 import {tables,labels,ageLimits,sum,localDay,anniversary,summarize,dateShortcuts,hasNotes,changeProgram,choicesOf,selection,programContext,filterCounts,filterRows,sortRows,share,csv} from './ledger.js?v=multi1'
 import {multiFilter} from './filters.js?v=multi1'
 import {renewalReview,rolloverReview} from './renewals.js?v=multi1'
@@ -22,7 +22,8 @@ const headings={linked:'Beneficiaries',places:'Assigned cities',city_names:'City
   qbid:'QuickBooks ID',contract:'Contract',school:'School',gpa:'GPA',adults:'Adults',children:'Children',warning:'Age flag',expiry:'Contract expiry',
   manager:'Manager',organization:'Local organization',unassigned:'Unallocated',dob:'Date of birth'}
 const extra={city:'legacy email phone address',manager:'legacy city_names address',partner:'legacy city_names address',review:'legacy donor_code program made transaction source_index status',donor:'company qbid address total last_payment period',beneficiary:'start contract dob children adults manager organization school gpa secondary phone email address warning expiry',sponsorship:'legacy city manager',donation:'qbid legacy unassigned',report:'donor_code qbid legacy made last_payment transaction city manager'}
-const amounts=new Set(['paid','total','due','share','unassigned'])
+const amountRoles={total:'pledged',share:'pledged',paid:'paid',due:'due',unassigned:'unallocated'}
+const amounts=new Set(Object.keys(amountRoles))
 const columnHelp={
   donation:{status:['Legacy settlements','Legacy settlements use the original paid date and full pledge amount. Reconcile these entries before combining them with accounting exports.']},
   report:{share:['Pledge calculation','Each sponsor has one row per pledge. In range prorates the pledge by the days in the selected period. Paid and Balance cover the full pledge.']},
@@ -457,9 +458,9 @@ export function mountWorkspace(root,org,back){
   }
   function render(){
     const totals=index.totals
-    const tile=(target,title,value,caption,params)=>{
+    const tile=(target,title,value,caption,params,role='')=>{
       const b=btn('','metric',()=>go(target,params))
-      b.append(el('span','',symbol(target),title),el('strong','',value),el('small','',caption))
+      b.append(el('span','',symbol(target),title),el('strong',role&&value>0?'amount-'+role:'',role?money(value):value),el('small','',caption))
       return b
     }
     const active=index.sponsorship.filter(r=>r.period==='Active').length
@@ -468,10 +469,10 @@ export function mountWorkspace(root,org,back){
     metrics.replaceChildren(
       tile('donor','Donors',count(index.donor.length),'Individuals and companies',{}),
       tile('beneficiary','Beneficiaries',count(index.beneficiary.length),count(active)+' active sponsorships',{}),
-      tile('donation',historical.length?'Payments & settlements':'Donations received',money(totals.gifts),historical.length?
+      tile('donation',historical.length?'Payments & settlements':'Donations received',totals.gifts,historical.length?
         count(historical.length)+(historical.length===1?' legacy settlement':' legacy settlements'):
-        count(index.donation.length)+(index.donation.length===1?' payment · ':' payments · ')+org.currency,{}),
-      tile('report','Outstanding pledges',money(totals.balance),count(unpaid)+' open commitments · '+org.currency,{status:['Partial','Unpaid']}))
+        count(index.donation.length)+(index.donation.length===1?' payment · ':' payments · ')+org.currency,{},'paid'),
+      tile('report','Outstanding pledges',totals.balance,count(unpaid)+' open commitments · '+org.currency,{status:['Partial','Unpaid']},'due'))
     metrics.hidden=!!directoryKinds[type]
     if(!metrics.hidden)metrics.setAttribute('aria-label','All-time totals in '+org.currency)
     head.classList.toggle('city-head',type==='city'&&profile)
@@ -790,7 +791,9 @@ export function mountWorkspace(root,org,back){
         line.append(el('td','total-spacer'))
         continue
       }
-      const cell=el('td','numeric',money(sum(rows,type==='review'?'paid':key)))
+      const amount=sum(rows,type==='review'?'paid':key)
+      const value=money(amount)
+      const cell=el('td','numeric',amount>0?el('span','total-amount amount-'+amountRoles[key],value):value)
       cell.setAttribute('data-label',heading(type,key))
       line.append(cell)
     }
