@@ -1,4 +1,4 @@
-import {ageAt,ageLimits,enrollmentReview,phase} from './ledger.js?v=multi1'
+import {ageAt,ageLimits,enrollmentReview,phase} from './ledger.js?v=register1'
 
 /* Organization-scoped records. A drawer receives a snapshot and writes only
    through the parent workspace, which owns the active session and refresh. */

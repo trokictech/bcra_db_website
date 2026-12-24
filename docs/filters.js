@@ -1,4 +1,4 @@
-import {choicesOf,fold,selection} from './ledger.js?v=multi1'
+import {choicesOf,fold,selection} from './ledger.js?v=register1'
 
 let sequence=0
 const counts=new Intl.NumberFormat('en-CA')

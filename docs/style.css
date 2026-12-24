@@ -602,15 +602,36 @@ dialog.record-note{padding:0;width:min(94vw,560px)}
   width:var(--stripe-width);border-radius:3px;background:var(--stripe,transparent);pointer-events:none
 }
 .records-grid th.status-heading .sort-controls{padding-left:11px}
-.records-grid td:is(.age-value,.expiry-value,.household-value,.state-value){padding-block:7px;line-height:1.35}
+.records-grid td:is(.age-value,.expiry-value,.household-value,.state-value,.contact-value){padding-block:7px;line-height:1.35}
+.records-grid td.contact-value{min-width:150px}
+.records-grid :is(.payment-value,.donation-kind) .row-status small{white-space:normal;overflow-wrap:break-word;max-width:22ch}
+.records-grid .state-value>div+div{margin-top:var(--space-sm)}
 .records-grid .row-status small{margin:2px 0 0;font-size:var(--secondary-size);line-height:1.35;color:var(--muted);font-weight:480}
 .records-grid button.register-value:is(:hover,:focus-visible) .status-label{text-decoration:underline;text-underline-offset:3px}
 .records-grid button.register-value{min-height:26px}
 .records-grid .numeric .row-status{min-width:96px}
-@container register (max-width:1350px){
-  .agreement-list :is(th,td):not(:first-child,:last-child){padding-inline:6px}
-  .agreement-list :is(th,td).person-value{min-width:160px}
-  .agreement-list .with-note{gap:3px}
+@container register (max-width:1450px){
+  .register-list :is(th,td):not(:first-child,:last-child){padding-inline:6px}
+  .agreement-list :is(th,td).person-value{min-width:142px}
+  .agreement-list .with-note{gap:3px;min-width:105px}
+  .register-list :is(.state-value,.expiry-value,.age-value,.household-value) .row-status{
+    white-space:normal;overflow-wrap:normal;text-wrap:balance
+  }
+  .register-list .row-status small{white-space:normal;text-wrap:pretty}
+  .register-list td.expiry-value{white-space:normal}
+  .register-list .sort-controls{gap:0}
+  .register-list :is(th,td).cell-action:not(.notes-only){padding-inline:4px;width:80px;min-width:80px}
+  .record-tools .register-filters{gap:6px}
+  .record-tools .multi-trigger{padding-inline:7px}
+}
+@container register (max-width:1240px){
+  .register-list :is(th,td):not(:first-child,:last-child){padding-inline:4px}
+  .register-list :is(th,td):first-child{padding-left:var(--space-md)}
+}
+@media(pointer:fine){
+  @container register (max-width:1240px){
+    .register-list .sort-controls button:is(.sort-criterion,.column-help){min-width:20px}
+  }
 }
 .register-hint{
   position:fixed;inset:auto;margin:0;pointer-events:none;width:max-content;max-width:min(310px,100% - 16px);
@@ -716,6 +737,16 @@ dialog.city-modal{width:min(94vw,560px);max-width:100vw;max-height:96dvh;overflo
 .ac-note{font-weight:560}
 .ac-buttons{margin-top:14px;justify-content:flex-end;gap:9px}
 
+/* Keep the same one-click navigation and free the full width for the ledger on laptops. */
+@media(min-width:1081px) and (max-width:1559px){
+  .workspace{display:block}
+  .ws-side{position:static;max-height:none;overflow:visible;margin-bottom:var(--space-md)}
+  .ws-org,.record-nav{display:flex;align-items:center;gap:var(--space-sm);padding:0}
+  .ws-org strong{font-size:var(--filter-size);margin:0}
+  .record-nav{justify-content:space-between;gap:var(--space-xs);flex-wrap:wrap}
+  .record-nav .nav-group{display:none}
+  .record-nav button{font-size:var(--filter-size);padding:7px 9px;gap:6px}
+}
 @media(max-width:1080px){
   .workspace{display:block}
   .ws-side{display:none}

@@ -101,6 +101,17 @@ export function enrollmentReview(data,today){
   }
 }
 export const hasNotes=row=>[row.notes,row.primaryNote,row.secondaryNote].some(s=>!!s?.trim())
+
+/* A person can have paid and unpaid pledges at the same time. Display the
+   overall position, but keep each pledge's status for filtering. */
+function pledgeSummary(rows){
+  const total=sum(rows,'total'),paid=sum(rows,'paid')
+  const paymentCounts={}
+  for(const {status} of rows)paymentCounts[status]=(paymentCounts[status]||0)+1
+  return {total,paid,due:total-paid,payment:rows.length?settlement(total,paid):'No pledges',
+    paymentCounts,paymentStates:rows.length?Object.keys(paymentCounts):['No pledges']}
+}
+
 export function summarize(data,today){
   const donors=byId(data.donors),beneficiaries=byId(data.beneficiaries)
   const enrollments=byId(data.enrollments),campaigns=byId(data.campaigns)
@@ -127,17 +138,18 @@ export function summarize(data,today){
       report.push({...line,primaryNote:donor?.notes,secondaryNote:null,pledge_id:p.id,donor_id:p.donor_id,primary:names[index],secondary:'',role:index?'Co-sponsor':'Primary',
         donor_code:donor?.legacy_id,qbid:donor?.qbid,made:p.made_on,last_payment:dates.at(-1),transaction:p.legacy_transid,
         paid:+p.allocated_minor,total:+p.amount_minor,due:p.amount_minor-p.allocated_minor,
-        status:settlement(p.amount_minor,p.allocated_minor),search:[donor?.email,donor?.company,b?.local_organization].join(' ')})
+        status:settlement(+p.amount_minor,+p.allocated_minor),search:[donor?.email,donor?.company,b?.local_organization].join(' ')})
     }
     return line
   })
-  const pledgeMap=byId(report.map(p=>({...p,id:p.pledge_id})))
+  const pledgeMap=new Map(report.map(p=>[p.pledge_id,p]))
+  const memberPledges=by(report,'beneficiary_id')
   const memberships=by(sponsorship,'beneficiary_id'),gifts=by(data.donations,'donor_id'),commitments=by(report,'donor_id')
   const donor=data.donors.map(d=>{
     const rows=commitments(d.id),donated=gifts(d.id)
     return {id:d.id,notes:d.notes,name:d.display_name,company:d.company,email:d.email,phone:d.phone,city:d.city,address:d.address,
       legacy:d.legacy_id,qbid:d.qbid,period:rows.some(r=>r.period==='Active')?'Current sponsor':rows.length?'Past or upcoming':'No sponsorship',
-      count:rows.length,total:sum(rows,'total'),paid:sum(donated,'amount_minor'),due:sum(rows,'due'),
+      contact:d.email||d.phone||'',count:rows.length,...pledgeSummary(rows),donated:sum(donated,'amount_minor'),
       last_payment:donated.map(g=>g.received_on).sort().at(-1),search:unique(rows.map(p=>p.name))}
   })
   const beneficiary=data.beneficiaries.map(b=>{
@@ -163,19 +175,37 @@ export function summarize(data,today){
     }
     const row={id:b.id,notes:b.notes,city_id:b.city_id,manager_id:b.manager_id,local_organization_id:b.local_organization_id,name:b.display_name,dob:b.dob,
       email:b.email,phone:b.phone,city:b.city,address:b.address,manager:b.manager,organization:b.local_organization,
-      ...contractFields(e),
+      ...contractFields(e),...pledgeSummary(memberPledges(b.id)),
       search:unique([...history.map(h=>h.legacy_id),...rows.flatMap(r=>[r.primary,r.secondary])])}
     if(history.length>1)row.otherContracts=history.filter(entry=>entry!==e).map(contractFields)
     return row
   })
+  /* One row per receipt. Keep the campaign, recipient and actual cycle
+     together for each allocation, including direct gifts without a pledge. */
   const donation=data.donations.map(g=>{
     const d=donors.get(g.donor_id),splits=allocation(g.id)
-    const lines=splits.map(a=>pledgeMap.get(a.pledge_id)).filter(Boolean)
+    const distinct=new Map(),terms=[d?.company,d?.email]
+    let pledged=false
+    for(const a of splits.length?splits:[{}]){
+      const line=pledgeMap.get(a.pledge_id)
+      if(line){
+        pledged=true
+        terms.push(line.transaction,line.start,line.end)
+      }
+      const campaign_id=a.campaign_id||'unallocated'
+      const key=[campaign_id,line?.beneficiary_id,line?.program,line?.start,line?.end].join('/')
+      distinct.set(key,{campaign_id,campaign:campaigns.get(campaign_id)?.name||'Unallocated',
+        beneficiary_id:line?.beneficiary_id||'',recipient:line?.name||'',
+        program:line?line.program:'unlinked',period:line?.period||'unlinked',
+        start:line?.start||'',end:line?.end||''})
+    }
+    const links=[...distinct.values()]
     return {id:g.id,donor_id:g.donor_id,notes:d?.notes,name:d?.display_name,legacy:d?.legacy_id,qbid:d?.qbid,reference:g.reference,
-      campaign:unique(splits.map(a=>campaigns.get(a.campaign_id)?.name))||'Unallocated',
-      status:g.import_key?.startsWith('db_old:paid:')?'Legacy settlement':lines.length?'Pledge payment':'Direct donation',recipient:unique(lines.map(r=>r.name)),
+      links,campaign:unique(links.map(r=>r.campaign)),recipient:unique(links.map(r=>r.recipient)),
+      program:unique(links.map(r=>labels[r.program])),cycle:links.map(r=>r.start).filter(Boolean).sort()[0]||'',
+      status:g.import_key?.startsWith('db_old:paid:')?'Legacy settlement':pledged?'Pledge payment':'Direct donation',
       start:g.received_on,end:g.received_on,paid:+g.amount_minor,unassigned:g.amount_minor-g.allocated_minor,
-      search:unique([d?.company,d?.email,...lines.map(row=>row.transaction)])}
+      search:unique(terms)}
   })
   const totals={gifts:sum(donation,'paid'),pledged:sum(report,'total'),applied:sum(report,'paid'),balance:sum(report,'due')}
   const review=(data.legacy_review||[]).map(item=>{
@@ -245,20 +275,32 @@ function matchesHousehold(r,household){
   if(household==='noChildren')return r.children===0
   return household==='unknown'&&householdSize(r)==null
 }
-const exactFilters=['program','status','period','role','campaign','manager','donor_id','city_id','manager_id','local_organization_id']
-export function filterRows(rows,state,searchCache){
-  const {q,from,to,warning}=state
+const linkFilters=['program','period','campaign_id','campaign','beneficiary_id']
+const exactFilters=['status','role','manager','donor_id','city_id','manager_id','local_organization_id']
+function matchFields(state,keys){
   const exact=[]
-  for(const key of exactFilters){
+  for(const key of keys){
     const values=choicesOf(state[key])
     if(values.length)exact.push([key,new Set(values)])
   }
+  if(!exact.length)return null
+  return r=>{
+    for(const [key,values] of exact)if(!values.has(r[key]))return false
+    return true
+  }
+}
+export function filterRows(rows,state,searchCache){
+  const {q,from,to,warning}=state
+  const exact=matchFields(state,exactFilters),linked=matchFields(state,linkFilters)
+  const payments=choicesOf(state.payment)
   const contracts=choicesOf(state.contract),eligibility=choicesOf(state.eligibility)
   const households=choicesOf(state.household),noteFilters=choicesOf(state.note)
   const words=fold(q).split(/\s+/).filter(Boolean)
   const matches=(r,source=r)=>{
     /* Test each row once, including when several checked options overlap. */
-    for(const [key,values] of exact)if(!values.has(r[key]))return false
+    if(exact&&!exact(r))return false
+    if(linked&&!(r.links?r.links.some(linked):linked(r)))return false
+    if(payments.length&&!r.paymentStates?.some(value=>payments.includes(value)))return false
     if(warning&&!r.warning)return false
     if(contracts.length&&!contracts.some(value=>value===r.contract||(value==='year'?r.withinYear:value===r.expiry)))return false
     if(eligibility.length&&!eligibility.some(value=>value===r.ageBand||value===r.limitCycle||
@@ -270,6 +312,7 @@ export function filterRows(rows,state,searchCache){
     if(!words.length)return true
     if(searchCache?.has(source))return searchCache.get(source)
     const {notes,primaryNote,secondaryNote,latestSponsorNote,sponsorshipStart,sponsorshipEnd,otherContracts,
+      paymentCounts,paymentStates,contact,links,
       ageBand,limit,limitDate,limitCycle,expiry,withinYear,
       contractSponsored,contractStart,contractEnd,age,adults,children,contract:phaseLabel,donor_id:donorId,...fields}=r
     const terms=Object.values(fields)
@@ -296,6 +339,24 @@ export function filterRows(rows,state,searchCache){
 }
 export function filterCounts(rows,state,key,values,cache){
   const counts=new Map(Array.from(values,value=>[value,0]))
+  /* A split receipt can satisfy several options, but contributes once to
+     each count. Only count links satisfying the remaining selections. */
+  if(rows[0]?.links&&linkFilters.includes(key)){
+    const choice={...state,[key]:''}
+    const matches=filterRows(rows,choice,cache)
+    const linked=matchFields(choice,linkFilters)
+    if(counts.has(''))counts.set('',matches.length)
+    for(const row of matches){
+      const seen=new Set()
+      for(const link of row.links){
+        const id=link[key]
+        if(!id||!counts.has(id)||seen.has(id)||(linked&&!linked(link)))continue
+        counts.set(id,counts.get(id)+1)
+        seen.add(id)
+      }
+    }
+    return counts
+  }
   /* These fields have one value per row and do not change the matching
      enrollment. Count them in one pass, even for large donor lists. */
   if(['city_id','manager_id','local_organization_id','donor_id','manager','campaign'].includes(key)){
