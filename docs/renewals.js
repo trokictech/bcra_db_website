@@ -1,5 +1,6 @@
 import {records,rollover} from './connection.js?v=cycles5'
-import {ageAt,within,cyclesFor,csv,localDay,fold,labels} from './ledger.js?v=stripes9'
+import {ageAt,within,cyclesFor,csv,localDay,fold,labels,choicesOf} from './ledger.js?v=multi1'
+import {multiFilter} from './filters.js?v=multi1'
 
 const alreadyCovered='Covered in target cycle'
 
@@ -262,10 +263,11 @@ export async function rolloverReview(ctx,afterSave,previous=null,request=rollove
   search.type='search'
   search.placeholder='Name or program ID'
   search.setAttribute('aria-label','Search beneficiaries or sponsors')
-  const program=el('select')
-  program.setAttribute('aria-label','Filter by program')
-  program.add(new Option('All programs',''))
-  for(const [value,name] of Object.entries(labels))program.add(new Option(name,value))
+  let programs=''
+  const program=multiFilter('program','All programs',Object.entries(labels),value=>{
+    programs=value
+    draw()
+  })
   const download=button('Export review','small',()=>{
     const done=stage==='done'
     const data=rolloverCSV(plan,selected,manual,org.currency,done)
@@ -278,7 +280,7 @@ export async function rolloverReview(ctx,afterSave,previous=null,request=rollove
     setTimeout(()=>URL.revokeObjectURL(link.href),30000)
   })
   download.disabled=!plan.rows.length
-  const bar=el('div','cycle-bar',search,tabs,program,download)
+  const bar=el('div','cycle-bar',search,tabs,program.field,download)
   const clear=button('Clear selection','bare',()=>{selected.clear();manual.clear();draw()})
   const review=button('Review selection','primary small',confirmSelection)
   const prev=previous?button('Past cycles','bare',()=>{modal.close();previous()}):null
@@ -298,8 +300,25 @@ export async function rolloverReview(ctx,afterSave,previous=null,request=rollove
   }
   const matches=()=>{
     const words=fold(search.value).trim().split(/\s+/)
-    return plan.rows.filter(r=>(!program.value||r.program===program.value)&&
-      words.every(word=>fold([r.name,r.legacy_id,...r.pledges.map(p=>p.name)].join(' ')).includes(word)))
+    const selectedPrograms=choicesOf(programs)
+    const counts=new Map([['',0],...Object.keys(labels).map(key=>[key,0])])
+    const result=[]
+    let matched=0
+    for(const row of plan.rows){
+      const haystack=fold([row.name,row.legacy_id,...row.pledges.map(p=>p.name)].join(' '))
+      if(!words.every(word=>haystack.includes(word)))continue
+      const visible=group==='all'||group===category(row)
+      if(visible){
+        counts.set('',counts.get('')+1)
+        counts.set(row.program,(counts.get(row.program)||0)+1)
+      }
+      if(!selectedPrograms.length||selectedPrograms.includes(row.program)){
+        result.push(row)
+        if(visible)matched++
+      }
+    }
+    program.refresh(programs,counts,matched)
+    return result
   }
   const display=t=>t.changes.length+' selected · '+t.pledges+' new '+(t.pledges===1?'pledge':'pledges')+' ('+money(t.amount)+') · '+t.endings+' ending'
   function draw(){
@@ -448,6 +467,6 @@ export async function rolloverReview(ctx,afterSave,previous=null,request=rollove
     draw()
     input.focus({preventScroll:true})
   }
-  search.oninput=program.onchange=draw
+  search.oninput=draw
   choose()
 }

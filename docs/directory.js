@@ -1,5 +1,5 @@
-import {openAssignments,cityTags,symbol} from './assignments.js?v=palette1'
-import {confirmDiscard,drawerTrail,editSlots,profileNote} from './record-forms.js?v=palette1'
+import {openAssignments,cityTags,symbol} from './assignments.js?v=multi1'
+import {confirmDiscard,drawerTrail,editSlots,profileNote} from './record-forms.js?v=multi1'
 
 /* Shared directory data is scoped to the open organization. A manager is
    a field contact. Editing a contact never changes sign-in permissions. */

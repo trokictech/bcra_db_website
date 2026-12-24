@@ -200,18 +200,43 @@ export function share(row,from,to){
   const days=BigInt(span(row.start,row.end))
   return Number((BigInt(row.total)*BigInt(span(start,end))+days/2n)/days)
 }
+/* Existing links can supply a single ID. Store an unrestricted filter as
+   an empty string, and only use an array for a union of multiple choices. */
+export const choicesOf=value=>Array.isArray(value)?value:value?[value]:[]
+export function selection(values){
+  const list=[...new Set(values)]
+  return list.length>1?list:list[0]||''
+}
+export function programContext(program){
+  const selected=choicesOf(program)
+  const ages=selected.filter(key=>ageLimits[key])
+  return {single:selected.length===1?selected[0]:'',age:ages.length===1?ages[0]:'',
+    mixed:selected.includes('family')&&ages.length>0}
+}
+const householdKeys=new Set(['withChildren','noChildren','unknown'])
 export function changeProgram(state,program){
-  state.program=program
-  if(program==='family'){
+  state.program=selection(choicesOf(program))
+  const {single,age,mixed}=programContext(state.program)
+  const previous=[...choicesOf(state.eligibility),...choicesOf(state.household)]
+  const households=previous.filter(value=>householdKeys.has(value))
+  state.household=single==='family'?selection(households):''
+  if(single==='family'){
     state.eligibility=''
     if(state.warning)state.warning=false
     return
   }
-  state.household=''
-  const cycle=/^(current|next)(\d+)?$/.exec(state.eligibility)
-  if(!cycle)return
-  const limit=ageLimits[program]
-  state.eligibility=limit&&cycle[2]&&Number(cycle[2])!==limit?'':cycle[1]+(limit??'')
+  const limit=ageLimits[age]
+  const compatible=[]
+  for(const value of previous){
+    if(householdKeys.has(value)){
+      if(mixed)compatible.push(value)
+      continue
+    }
+    const cycle=/^(current|next)(\d+)?$/.exec(value)
+    if(!cycle)compatible.push(value)
+    else if(!limit||!cycle[2]||Number(cycle[2])===limit)compatible.push(cycle[1]+(limit??''))
+  }
+  state.eligibility=selection(compatible)
 }
 const householdSize=r=>Number.isInteger(r.adults)&&Number.isInteger(r.children)?r.adults+r.children:null
 function matchesHousehold(r,household){
@@ -220,19 +245,26 @@ function matchesHousehold(r,household){
   if(household==='noChildren')return r.children===0
   return household==='unknown'&&householdSize(r)==null
 }
+const exactFilters=['program','status','period','role','campaign','manager','donor_id','city_id','manager_id','local_organization_id']
 export function filterRows(rows,state,searchCache){
-  const {q,from,to,program,status,period,role,contract,eligibility,household,warning,manager,donor_id,campaign,outstanding}=state
+  const {q,from,to,warning}=state
+  const exact=[]
+  for(const key of exactFilters){
+    const values=choicesOf(state[key])
+    if(values.length)exact.push([key,new Set(values)])
+  }
+  const contracts=choicesOf(state.contract),eligibility=choicesOf(state.eligibility)
+  const households=choicesOf(state.household),noteFilters=choicesOf(state.note)
   const words=fold(q).split(/\s+/).filter(Boolean)
   const matches=(r,source=r)=>{
-    if((program&&program!==r.program)||(status&&status!==r.status)||(period&&period!==r.period)||
-       (role&&role!==r.role)||(warning&&!r.warning)||(outstanding&&!(r.due>0))||(campaign&&campaign!==r.campaign)||
-       (manager&&manager!==r.manager)||(donor_id&&r.donor_id!==donor_id))return false
-    if(contract&&contract!==r.contract&&(contract==='year'?!r.withinYear:contract!==r.expiry))return false
-    if(eligibility&&eligibility!==r.ageBand&&eligibility!==r.limitCycle&&(!r.limitCycle||eligibility!==r.limitCycle+r.limit))return false
-    if(household&&!matchesHousehold(r,household))return false
-    if((state.city_id&&r.city_id!==state.city_id)||(state.manager_id&&r.manager_id!==state.manager_id)||
-       (state.local_organization_id&&r.local_organization_id!==state.local_organization_id))return false
-    if(state.note&&(state.note==='yes')!==hasNotes(r))return false
+    /* Test each row once, including when several checked options overlap. */
+    for(const [key,values] of exact)if(!values.has(r[key]))return false
+    if(warning&&!r.warning)return false
+    if(contracts.length&&!contracts.some(value=>value===r.contract||(value==='year'?r.withinYear:value===r.expiry)))return false
+    if(eligibility.length&&!eligibility.some(value=>value===r.ageBand||value===r.limitCycle||
+      (r.limitCycle&&value===r.limitCycle+r.limit)||matchesHousehold(r,value)))return false
+    if(households.length&&!households.some(value=>matchesHousehold(r,value)))return false
+    if(noteFilters.length&&!noteFilters.includes(hasNotes(r)?'yes':'no'))return false
     if((from||to)&&r.contract==='Missing'&&!('enrollment_id' in r))return false
     if(!within(r.start,r.end,from,to))return false
     if(!words.length)return true
@@ -248,7 +280,7 @@ export function filterRows(rows,state,searchCache){
     searchCache?.set(source,found)
     return found
   }
-  if(!from&&!to&&!contract&&!program)return rows.filter(r=>matches(r))
+  if(!from&&!to&&!contracts.length&&!choicesOf(state.program).length)return rows.filter(r=>matches(r))
   /* Keep one row per person. The displayed contract takes precedence when
      it qualifies. Otherwise use the newest matching enrollment, including
      the program and dates that the table and CSV will actually show. */

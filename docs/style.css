@@ -404,13 +404,60 @@ dd{font-weight:600;overflow-wrap:anywhere;margin-left:0;text-align:right}
 .ws-tool-row>.register-filters{max-width:100%;margin-inline-start:auto}
 .record-tools select,.renew-controls select{max-width:min(245px,100%);padding-inline:10px 5px;color:var(--ink);font-weight:550}
 .record-tools .register-filters select{field-sizing:content;max-width:min(265px,100%);text-overflow:ellipsis}
-.record-tools .register-filters .contract-filter:has(option:checked:is([value=current],[value=next])){max-width:100%}
 .register-filters select:has(option:checked:not([value=""])){border-color:var(--accent);background-color:var(--mint);color:var(--green)}
+.multi-filter{min-width:0;max-width:min(265px,100%)}
+.multi-filter .multi-trigger{
+  width:100%;height:var(--control-height);font:550 var(--filter-size)/1.3 var(--font-ui);
+  letter-spacing:normal;text-transform:none;white-space:nowrap;
+  justify-content:flex-start;gap:0;padding:0 10px;background:var(--paper);color:var(--ink)
+}
+.multi-caption{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.multi-count{white-space:pre;font-variant-numeric:tabular-nums;flex:none}
+.multi-trigger::after{
+  content:"";display:block;flex:none;width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;
+  margin:-3px 1px 0 auto;translate:2px 0;transform:rotate(45deg)
+}
+.multi-trigger .multi-count{margin-right:9px}
+.multi-filter .multi-trigger:is([data-active=true],[aria-expanded=true]){
+  background:var(--mint);border-color:var(--accent);color:var(--green)
+}
+.multi-trigger[aria-expanded=true]::after{transform:rotate(225deg);margin-top:4px}
+.multi-menu{
+  position:fixed;inset:auto;z-index:5;display:flex;flex-direction:column;margin:0;padding:5px;
+  width:max-content;min-width:min(228px,100% - 16px);max-width:min(360px,100% - 16px);
+  border:1px solid var(--border);border-radius:11px;background:var(--paper);color:var(--ink);
+  font:550 var(--filter-size)/1.4 var(--font-ui);box-shadow:0 6px 24px var(--shadow);
+  text-align:left;overflow:auto;overscroll-behavior:contain
+}
+.multi-menu .multi-list{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.multi-menu .multi-option{
+  display:flex;align-items:center;gap:9px;margin:0;padding:6px 9px;min-height:var(--control-height);
+  border-radius:var(--radius-control);font:inherit;cursor:pointer
+}
+.multi-menu>.multi-option{margin-bottom:3px;flex:none;font-weight:710}
+.multi-list:not(:empty){border-top:1px solid var(--line);padding-top:3px}
+.multi-option:hover{background:var(--soft)}
+.multi-option:has(:checked){background:var(--mint);color:var(--green)}
+.multi-menu .multi-option input[type=checkbox]{
+  width:15px;height:15px;flex:none;cursor:pointer;padding:0;margin:0;box-shadow:none;accent-color:var(--accent)
+}
+.multi-option:has(:focus-visible){outline:2px solid var(--focus);outline-offset:-2px}
+.multi-option .multi-label{overflow-wrap:anywhere}
+.multi-option .multi-count{margin-inline-start:auto;color:var(--muted);font-size:var(--secondary-size)}
+.multi-menu .multi-group{
+  padding:10px 9px 3px;text-transform:uppercase;color:var(--muted);
+  font-size:var(--action-size);letter-spacing:var(--action-spacing);font-weight:var(--action-weight)
+}
+.multi-filter .multi-menu input.filter-search{
+  width:100%;min-width:0;height:var(--control-height);padding:0 9px;margin:0 0 5px;flex:none;
+  font-size:var(--input-size);background:var(--paper)
+}
+.multi-menu .multi-empty{padding:var(--space-sm);font-size:var(--filter-size)}
 .ws-search,.ac-search{position:relative;flex:1 1 210px;max-width:440px;min-width:0}
 .ws-search svg,.ac-search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
 .record-tools .record-search,.ac-search input{width:100%;padding-inline:39px var(--space-md);background:var(--paper);border-color:var(--border)}
 .record-search::placeholder,.ac-search input::placeholder{color:var(--muted)}
-.record-tools .chip[aria-pressed=true],.record-tools .filter-trigger[aria-expanded=true]{background:var(--mint);color:var(--green);border-color:var(--accent)}
+.record-tools .filter-trigger[aria-expanded=true]{background:var(--mint);color:var(--green);border-color:var(--accent)}
 .dates-filter{margin-top:13px;color:var(--muted);font-size:.82rem}
 .dates-filter input{width:145px}
 .record-tools .clear-filters{color:var(--green);background:transparent;border:0}
@@ -752,7 +799,7 @@ dialog.city-modal{width:min(94vw,560px);max-width:100vw;max-height:96dvh;overflo
     flex:1 1 calc(50% - 5px);align-self:stretch;padding-inline:var(--space-sm);min-width:0
   }
   .filter-row>select{flex:1 1 125px;min-width:0}
-  .filter-row .chip,.filter-row .filter-trigger{flex:auto}
+  .filter-row .filter-trigger{flex:auto}
   .record-metrics{gap:var(--space-sm)}
   .record-metrics .metric{padding:11px;gap:5px}
   .metric span svg{display:none}
@@ -763,7 +810,8 @@ dialog.city-modal{width:min(94vw,560px);max-width:100vw;max-height:96dvh;overflo
   .record-pager button{padding-inline:9px}
   .data-panel{border-radius:13px}
   .record-tools,.record-pager,.selected-bar{padding:var(--space-md)}
-  .record-tools .register-filters select{max-width:100%;flex:1 1 145px;min-width:0}
+  .record-tools .register-filters :is(select,.multi-filter){max-width:100%;flex:1 1 145px;min-width:0}
+  .record-tools .register-filters .multi-filter:has(.multi-trigger[data-active=true]){flex-basis:auto}
   .record-tools .register-filters select:has(option:checked:not([value=""])){flex-basis:auto}
   .records-grid{font-size:.83rem}
   .records-grid td,.records-grid th{padding-inline:var(--space-sm)}
@@ -852,7 +900,7 @@ dialog.cycle-dialog{
   .cycle-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
   .cycle-tabs button{white-space:normal;padding:6px 2px;height:100%}
   .cycle-dialog .cycle-bar input[type=search]{flex:1 1 130px;min-width:0;font-size:.84rem}
-  .cycle-bar select{flex:1 1 90px;max-width:42%}
+  .cycle-bar .multi-filter{flex:1 1 90px;max-width:42%}
   .cycle-bar button:not(.cycle-tabs button){padding-inline:var(--space-sm)}
   .cycle-dialog .records-grid,.cycle-dialog tbody,.cycle-dialog thead{display:block}
   .cycle-dialog thead{position:sticky;top:0;z-index:1}
@@ -885,7 +933,7 @@ dialog.cycle-dialog{
   .renew-source{flex:1 1 100%}
   .renew-source select{flex:1}
   .cycle-dialog .cycle-bar input[type=search]{flex-basis:100%}
-  .cycle-dialog .cycle-bar select{max-width:none}
+  .cycle-dialog .cycle-bar .multi-filter{max-width:none}
   .cycle-dialog .cycle-foot button.bare{padding-inline:3px}
 }
 @media(max-height:650px){
