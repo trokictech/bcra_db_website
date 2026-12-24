@@ -2,6 +2,16 @@ import {choicesOf,fold,selection} from './ledger.js?v=register1'
 
 let sequence=0
 const counts=new Intl.NumberFormat('en-CA')
+/* Keep the button label constant. The menu and accessible description
+   retain the full context, choices and matching record counts. */
+const captions={
+  'All programs':'Program','All payments':'Payments','All sponsorship periods':'Period',
+  'All contracts':'Contract','All ages':'Age','Age / household':'Age / family','All households':'Household',
+  'All sponsorships':'Sponsorship','All donations':'Donation type','All campaigns':'Campaign',
+  'All notes':'Notes','All donors':'Donor','All beneficiaries':'Beneficiary','Both roles':'Role',
+  'All statuses':'Paid date','All records':'Status','All cities':'City','All managers':'Manager',
+  'All local organizations':'Organization','Date shortcuts':'Dates'
+}
 function element(tag,css,...children){
   const item=document.createElement(tag)
   item.className=css
@@ -9,13 +19,16 @@ function element(tag,css,...children){
   return item
 }
 
-/* One checkbox picker for registers and the cycle preview. The caller owns
+/* One picker for registers and the cycle preview. The caller owns
    the selection and counts, including the distinct total for overlapping
    choices. Long directories only build their list when opened. */
-export function multiFilter(key,title,options,change){
-  const caption=element('span','multi-caption')
-  const count=element('span','multi-count')
-  const trigger=element('button','multi-trigger',caption,count)
+export function multiFilter(key,title,options,change,{single=false,all=title}={}){
+  const caption=element('span','multi-caption',captions[title]||title)
+  const badge=element('span','filter-badge')
+  const slot=element('span','filter-slot',badge)
+  slot.setAttribute('aria-hidden','true')
+  if(!single)slot.setAttribute('data-capacity',String(options.length))
+  const trigger=element('button','multi-trigger',caption,slot)
   const menu=element('div','multi-menu')
   const field=element('div','multi-filter',trigger,menu)
   field.setAttribute('data-filter',key)
@@ -29,7 +42,7 @@ export function multiFilter(key,title,options,change){
   menu.setAttribute('popover','auto')
   menu.hidden=true
   const names=new Map(options)
-  const entries=[['',title],...options]
+  const entries=[['',all],...options]
   let selected=[],totals,search,list,empty,items=[]
   function refresh(value,countsByValue,matches){
     selected=choicesOf(value)
@@ -38,11 +51,10 @@ export function multiFilter(key,title,options,change){
     const summary=labels.length?labels.join(' + '):title
     const n=selected.length>1?matches:totals?.get(selected[0]||'')
     const number=n==null?'':' ('+counts.format(n)+')'
-    const compact=labels.length>2||labels.length===2&&summary.length>30
-    caption.textContent=compact?title.replace(/^(All|Both) /,'').replace(/^./,c=>c.toUpperCase())+' · '+labels.length:summary
-    count.textContent=number
+    badge.hidden=!selected.length
+    badge.textContent=selected.length?String(selected.length):''
     trigger.title=summary+number
-    trigger.setAttribute('aria-description',trigger.title)
+    trigger.setAttribute('aria-description',(selected.length?selected.length+' selected. ':'')+trigger.title)
     trigger.setAttribute('data-active',String(!!selected.length))
     if(!menu.hidden)sync()
   }
@@ -54,9 +66,14 @@ export function multiFilter(key,title,options,change){
     if(menu.isConnected)place()
   }
   function select(value,checked){
+    if(single){
+      change(value)
+      close(true)
+      return
+    }
     const next=!value?[]:checked?[...selected,value]:selected.filter(id=>id!==value)
     change(selection(next))
-    /* Counts and contextual controls to the right can move this trigger. */
+    /* The preview dialog recentres after a change in its row count. */
     if(!menu.hidden&&menu.isConnected)place()
   }
   function build(){
@@ -84,7 +101,8 @@ export function multiFilter(key,title,options,change){
     }
     for(const [value,label,group] of entries){
       const box=element('input','')
-      box.type='checkbox'
+      box.type=single?'radio':'checkbox'
+      if(single)box.name=menu.id
       box.value=value
       box.onchange=()=>select(value,box.checked)
       const number=element('span','multi-count')
@@ -167,7 +185,7 @@ export function multiFilter(key,title,options,change){
       return
     }
     if(key==='Escape'){event.preventDefault();event.stopPropagation();close(true);return}
-    if(key==='Enter'&&target.type==='checkbox'){event.preventDefault();target.click();return}
+    if(key==='Enter'&&(target.type==='checkbox'||target.type==='radio')){event.preventDefault();target.click();return}
     if(!['ArrowDown','ArrowUp','Home','End'].includes(key))return
     if(target===search&&(key==='Home'||key==='End'))return
     event.preventDefault()

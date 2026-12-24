@@ -3,8 +3,8 @@ import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirector
 import {records,reviewLegacy,directoryRecords,assignCities} from './connection.js?v=cycles5'
 import {openRecord,contractLabels,contractFlags,contractBand} from './record-forms.js?v=register1'
 import {tables,labels,ageLimits,sum,localDay,anniversary,summarize,dateShortcuts,hasNotes,changeProgram,choicesOf,selection,programContext,filterCounts,filterRows,sortRows,share,csv} from './ledger.js?v=register1'
-import {multiFilter} from './filters.js?v=register1'
-import {renewalReview,rolloverReview} from './renewals.js?v=register1'
+import {multiFilter} from './filters.js?v=pickers1'
+import {renewalReview,rolloverReview} from './renewals.js?v=pickers1'
 
 const views={
   sponsorship:['Sponsorships','New sponsorship','name program primary secondary start end period total paid due status','end',-1],
@@ -359,7 +359,8 @@ export function mountWorkspace(root,org,back){
   selectedBar.hidden=true
   const cycleDates=el('div','key-periods')
   cycleDates.hidden=true
-  const head=el('div','workspace-head',el('div','ws-title',pageTitle,headingCount),cycleDates,primary,selectedBar)
+  const countSlot=el('span','ws-count-slot',headingCount)
+  const head=el('div','workspace-head',el('div','ws-title',pageTitle,countSlot),cycleDates,primary,selectedBar)
   pageTitle.textContent=views.sponsorship[0]
   headingCount.hidden=true
   const tablePanel=el('div','data-panel',toolbar,results)
@@ -497,6 +498,7 @@ export function mountWorkspace(root,org,back){
     headingCount.hidden=false
     pageTitle.textContent=views[type][0]
     headingCount.textContent=count(index[type].length)
+    countSlot.setAttribute('data-capacity',headingCount.textContent.replace(/\d/g,'8')+' / '+headingCount.textContent)
     nav.replaceChildren()
     smallNav.replaceChildren()
     const sections=[
@@ -557,12 +559,22 @@ export function mountWorkspace(root,org,back){
     searchBox.append(search)
     const query=el('div','ws-query',searchBox,el('div','reset-slot',reset))
     const row=el('div','ws-tool-row',query,controls)
-    const showFilters=iconButton('Filters','filter','filter-trigger',()=>{s.expanded=!s.expanded;renderTools()})
+    const showFilters=btn('Filters','filter-trigger',()=>{s.expanded=!s.expanded;renderTools()})
+    const advancedBadge=el('span','filter-badge')
+    const advancedSlot=el('span','filter-slot',symbol('filter'),advancedBadge)
+    advancedSlot.setAttribute('aria-hidden','true')
+    showFilters.prepend(advancedSlot)
+    const extraKeys=['city_id','manager_id','local_organization_id','manager','donor_id','beneficiary_id']
+    if(type!=='donation'&&type!=='donor')extraKeys.push('note')
+    const advancedCount=()=>Number(!!(s.from||s.to))+extraKeys.reduce((total,key)=>total+choicesOf(s[key]).length,0)
     function updateButtons(){
       reset.hidden=!active()
-      const n=Number(!!(s.from||s.to))+['city_id','manager_id','local_organization_id','manager','donor_id','beneficiary_id'].filter(k=>s[k]).length+
-        Number(!!s.note&&type!=='donation'&&type!=='donor')
-      showFilters.replaceChildren(symbol('filter'),n?'Filters ('+n+')':'Filters')
+      const n=advancedCount()
+      advancedBadge.hidden=!n
+      advancedBadge.textContent=n?String(n):''
+      showFilters.setAttribute('data-active',String(!!n))
+      showFilters.title=n?n+' advanced selection'+(n===1?'':'s'):'More filters'
+      showFilters.setAttribute('aria-description',showFilters.title)
       const cache=s.q?new WeakMap():undefined
       const matched=badRange()?null:filterRows(index[type],s,cache).length
       for(const refreshCounts of counters.values())refreshCounts(cache,matched)
@@ -658,28 +670,29 @@ export function mountWorkspace(root,org,back){
       from.type=to.type='date'
       from.value=s.from||'';to.value=s.to||''
       from.setAttribute('aria-label','From date');to.setAttribute('aria-label','To date')
-      from.onchange=()=>{preset.value='';update('from',from.value)}
-      to.onchange=()=>{preset.value='';update('to',to.value)}
+      from.onchange=()=>update('from',from.value)
+      to.onchange=()=>update('to',to.value)
       const days=type==='donation'?'Received':type==='beneficiary'?'Contract overlaps':'Sponsorship period overlaps'
       datesRow.append(el('span','',days),from,el('span','','to'),to)
       const options=dateShortcuts(data.org_cycles,today)
-      const current=options.find(([,,range])=>range.start===s.from&&range.end===s.to)
-      const preset=select('Date shortcuts',options,current?.[0],value=>{
+      const preset=multiFilter('dates','Date shortcuts',options.map(([key,name])=>[key,name]),value=>{
         const range=options.find(([key])=>key===value)?.[2]
         s.from=from.value=range?.start||''
         s.to=to.value=range?.end||''
         s.page=0
         updateButtons()
         draw()
+      },{single:true,all:'Any dates'})
+      counters.set('dates',(cache,matched)=>{
+        const current=options.find(([,,range])=>range.start===s.from&&range.end===s.to)
+        const value=current?.[0]||(s.from||s.to?'Custom dates':'')
+        const totals=new Map(options.map(([key,,range])=>
+          [key,filterRows(index[type],{...s,from:range.start,to:range.end},cache).length]))
+        totals.set('',filterRows(index[type],{...s,from:'',to:''},cache).length)
+        if(value==='Custom dates')totals.set(value,matched)
+        preset.refresh(value,totals,matched)
       })
-      counters.set('dates',cache=>{
-        options.forEach(([,label,range],i)=>{
-          const n=filterRows(index[type],{...s,from:range.start,to:range.end},cache).length
-          const caption=label+' ('+count(n)+')'
-          if(preset.children[i+1].textContent!==caption)preset.children[i+1].textContent=caption
-        })
-      })
-      datesRow.append(preset)
+      datesRow.append(preset.field)
     }
     if(type==='beneficiary'){
       for(const [kind,label] of [['city','All cities'],['manager','All managers'],['partner','All local organizations']]){
@@ -712,7 +725,7 @@ export function mountWorkspace(root,org,back){
       }),actions.lastElementChild)
     }
     if(datesRow.childElementCount){
-      if(s.expanded===undefined)s.expanded=!!(s.from||s.to||s.city_id||s.manager_id||s.local_organization_id||s.manager||s.donor_id||s.beneficiary_id||s.note)
+      if(s.expanded===undefined)s.expanded=advancedCount()>0
       showFilters.setAttribute('aria-expanded',String(!!s.expanded))
       datesRow.hidden=!s.expanded
       controls.append(showFilters)

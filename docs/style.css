@@ -79,7 +79,7 @@ button:is(.primary,.danger,.cancel,.small,.rf-back,.rf-split-add,.ac-link,.ac-se
   letter-spacing:var(--action-spacing);text-transform:uppercase
 }
 :is(.ws-buttons,.record-tools,.record-pager,.record-empty,.selected-bar,.actions,.cluster,.ac-buttons,.rf-actions,
-  .rf-row-actions,.rf-split-size,.cycle-foot,.person) button,
+  .rf-row-actions,.rf-split-size,.cycle-foot,.person) button,.cycle-bar .multi-trigger,
 button:is(.primary,.danger,.cancel,.small,.rf-back,.rf-split-add,.rf-promote,.rf-add-contract),button:where(:not([class]),[class=""]),#exit,#settings,input::file-selector-button{
   padding:var(--action-padding);border-radius:var(--radius-control);min-height:var(--control-height);
   gap:var(--space-sm);max-width:100%
@@ -377,6 +377,10 @@ html:has(#app.inside-org){scrollbar-gutter:stable}
 .review-count,.area-count,.ws-count{display:inline-flex;align-items:center;justify-content:center;font-weight:680;letter-spacing:0;border-radius:8px;line-height:1.35}
 .review-count{margin-left:auto;background:var(--warning-bg);color:var(--warning);padding:2px 7px;font-size:.74rem}
 .ws-count,.area-count{padding:var(--space-xs) 9px;font-size:.82rem;background:var(--band);color:var(--muted)}
+/* Reserve the filtered length so the page actions cannot wrap mid-search. */
+.ws-count-slot{display:grid;justify-items:start;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ws-count-slot:before,.ws-count-slot .ws-count{grid-area:1/1}
+.ws-count-slot:before{content:attr(data-capacity);visibility:hidden;font:680 .82rem/1.35 var(--font-ui);padding-inline:9px}
 .area-count{margin-left:9px;padding:2px 7px;font-size:.76rem}
 .ws-content{min-width:0;container:register / inline-size}
 .compact-nav{display:none}
@@ -415,34 +419,35 @@ html:has(#app.inside-org){scrollbar-gutter:stable}
 .ws-tool-row>.register-filters{max-width:100%;margin-inline-start:auto;flex:none}
 .ws-query .reset-slot{width:96px;flex:none}
 .reset-slot .clear-filters{width:100%;padding-inline:0}
-.register-filters .filter-trigger{width:110px;flex:none;padding-inline:6px;white-space:nowrap}
-.register-filters .multi-filter{width:clamp(154px,11cqi,165px);flex:none}
-.register-filters :is([data-filter="note"],[data-filter="role"]){width:146px}
-.register-filters :is([data-filter="eligibility"],[data-filter="household"]){width:clamp(166px,calc(30cqi - 200px),250px)}
-.register-filters :is([data-filter="campaign_id"],[data-filter="donor_id"],[data-filter="beneficiary_id"],[data-filter="manager"],[data-filter="manager_id"]){width:clamp(175px,13cqi,216px)}
-.register-filters [data-filter="local_organization_id"]{width:230px}
-.record-tools:is([data-register="donor"],[data-register="beneficiary"]) .register-filters :is([data-filter="period"],[data-filter="status"]){width:clamp(184px,13cqi,200px)}
-.record-tools:is([data-register="sponsorship"],[data-register="report"],[data-register="donation"]) .register-filters [data-filter="period"]{width:clamp(218px,16cqi,232px)}
+.register-filters .filter-trigger{width:110px;flex:none;white-space:nowrap}
+.register-filters .multi-filter{flex:none}
+/* The program can swap Age for Household or a combined menu in place. */
+.register-filters :is([data-filter="eligibility"],[data-filter="household"]){width:126px}
 .record-tools select,.renew-controls select{max-width:min(245px,100%);padding-inline:10px 5px;color:var(--ink);font-weight:550}
-.record-tools .register-filters select{width:192px;max-width:100%;text-overflow:ellipsis}
-.register-filters select:has(option:checked:not([value=""])){border-color:var(--accent);background-color:var(--mint);color:var(--green)}
-.multi-filter{min-width:0;max-width:min(265px,100%)}
-.multi-filter .multi-trigger{
-  width:100%;height:var(--control-height);font:550 var(--filter-size)/1.3 var(--font-ui);
-  letter-spacing:normal;text-transform:none;white-space:nowrap;
-  justify-content:flex-start;gap:0;padding:0 10px;background:var(--paper);color:var(--ink)
+.multi-filter{width:max-content;max-width:100%;color:var(--ink)}
+.multi-filter .multi-trigger{width:100%;height:var(--control-height);white-space:nowrap}
+/* A chevron and its selected count occupy the same space, even for a
+   directory with thousands of options. Menus size to their own content. */
+.filter-slot{
+  display:grid;place-items:center;flex:none;min-width:18px;height:18px;
+  font-size:10px;font-variant-numeric:tabular-nums;letter-spacing:normal
 }
-.multi-caption{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.filter-slot>*,.filter-slot::before,.filter-slot::after{grid-area:1/1}
+.filter-slot::before,.filter-badge{padding-inline:4px;min-width:18px;line-height:18px}
+.filter-slot[data-capacity]::before{content:attr(data-capacity);visibility:hidden}
+.filter-badge{border-radius:12px;background:var(--on-accent);color:var(--accent);font-weight:800}
+.filter-trigger[data-active=true] svg{display:none}
+.multi-trigger[data-active=false] .filter-slot::after{
+  content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;
+  margin-top:-3px;transform:rotate(45deg)
+}
+.multi-trigger[data-active=false][aria-expanded=true] .filter-slot::after{transform:rotate(225deg);margin-top:3px}
+button:is(.multi-trigger,.filter-trigger)[data-active=true]{
+  background:var(--accent);border-color:var(--accent);color:var(--on-accent)
+}
+button:is(.multi-trigger,.filter-trigger)[data-active=true]:hover{background:var(--accent-hover)}
+button:is(.multi-trigger,.filter-trigger)[aria-expanded=true]{outline:2px solid var(--banner-accent);outline-offset:1px;border-color:var(--accent)}
 .multi-count{white-space:pre;font-variant-numeric:tabular-nums;flex:none}
-.multi-trigger::after{
-  content:"";display:block;flex:none;width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;
-  margin:-3px 1px 0 auto;translate:2px 0;transform:rotate(45deg)
-}
-.multi-trigger .multi-count{margin-right:9px}
-.multi-filter .multi-trigger:is([data-active=true],[aria-expanded=true]){
-  background:var(--mint);border-color:var(--accent);color:var(--green)
-}
-.multi-trigger[aria-expanded=true]::after{transform:rotate(225deg);margin-top:4px}
 .multi-menu{
   position:fixed;inset:auto;z-index:5;display:flex;flex-direction:column;margin:0;padding:5px;
   width:max-content;min-width:min(228px,100% - 16px);max-width:min(360px,100% - 16px);
@@ -459,7 +464,7 @@ html:has(#app.inside-org){scrollbar-gutter:stable}
 .multi-list:not(:empty){border-top:1px solid var(--line);padding-top:3px}
 .multi-option:hover{background:var(--soft)}
 .multi-option:has(:checked){background:var(--mint);color:var(--green)}
-.multi-menu .multi-option input[type=checkbox]{
+.multi-menu .multi-option input:is([type=checkbox],[type=radio]){
   width:15px;height:15px;flex:none;cursor:pointer;padding:0;margin:0;box-shadow:none;accent-color:var(--accent)
 }
 .multi-option:has(:focus-visible){outline:2px solid var(--focus);outline-offset:-2px}
@@ -476,9 +481,8 @@ html:has(#app.inside-org){scrollbar-gutter:stable}
 .multi-menu .multi-empty{padding:var(--space-sm);font-size:var(--filter-size)}
 .ws-search,.ac-search{position:relative;flex:1 1 210px;max-width:440px;min-width:0}
 .ws-search svg,.ac-search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
-.record-tools .record-search,.ac-search input{width:100%;padding-inline:39px var(--space-md);background:var(--paper);border-color:var(--border)}
+.record-tools .record-search,.ac-search input{width:100%;padding-inline:39px var(--space-md);background:var(--paper);border-color:var(--border);text-overflow:ellipsis}
 .record-search::placeholder,.ac-search input::placeholder{color:var(--muted)}
-.record-tools .filter-trigger[aria-expanded=true]{background:var(--mint);color:var(--green);border-color:var(--accent)}
 .dates-filter{margin-top:13px;color:var(--muted);font-size:.82rem}
 .dates-filter input{width:145px}
 .record-tools .clear-filters{color:var(--green);background:transparent;border:0}
@@ -495,6 +499,9 @@ html:has(#app.inside-org){scrollbar-gutter:stable}
 .export-review p{margin-top:var(--space-md);font-size:.9rem;color:var(--ink)}
 .grid-scroll{overflow:auto;max-height:70vh;scrollbar-color:color-mix(in srgb,var(--muted) 62%,var(--paper)) var(--soft);scrollbar-width:thin}
 .record-table>.grid-scroll{scrollbar-gutter:stable}
+@media(min-width:741px){
+  .record-table>.grid-scroll:has(.cell-action){overflow-y:scroll}
+}
 .grid-scroll:focus-visible{outline-offset:-3px}
 .records-grid{border-collapse:separate;border-spacing:0;width:100%;font-size:var(--table-size);text-align:left;line-height:1.42;font-variant-numeric:tabular-nums}
 .records-grid th,.records-grid td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle;max-width:270px;overflow-wrap:anywhere}
@@ -682,7 +689,7 @@ dialog.record-note{padding:0;width:min(94vw,560px)}
   .register-list .sort-controls{gap:0}
   .register-list :is(th,td).cell-action:not(.notes-only){padding-inline:4px;width:80px;min-width:80px}
   .record-tools .register-filters{gap:6px}
-  .record-tools .multi-trigger{padding-inline:7px}
+  .record-tools :is(.multi-trigger,.filter-trigger){padding-inline:var(--space-sm)}
 }
 @container register (max-width:1240px){
   .register-list :is(th,td):not(:first-child,:last-child){padding-inline:4px}
@@ -822,6 +829,7 @@ dialog.city-modal{width:min(94vw,560px);max-width:100vw;max-height:96dvh;overflo
 @media(max-width:780px){
   .ws-query{flex-basis:100%}
   .ws-tool-row>.register-filters{width:100%}
+  .record-tools :is(.multi-trigger,.filter-trigger){gap:var(--space-xs);padding-inline:7px}
   .key-periods{gap:7px 18px;font-size:.74rem}
   .key-period{display:grid;gap:2px}
   .record-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
@@ -913,8 +921,6 @@ dialog.city-modal{width:min(94vw,560px);max-width:100vw;max-height:96dvh;overflo
   .main-actions:has(>.ws-export)>:is(.small,.primary){
     flex:1 1 calc(50% - 5px);align-self:stretch;padding-inline:var(--space-sm);min-width:0
   }
-  .filter-row>select{flex:1 1 125px;min-width:0}
-  .filter-row .filter-trigger{flex:auto}
   .record-metrics{gap:var(--space-sm)}
   .record-metrics .metric{padding:11px;gap:5px}
   .metric span svg{display:none}
@@ -925,7 +931,7 @@ dialog.city-modal{width:min(94vw,560px);max-width:100vw;max-height:96dvh;overflo
   .record-pager button{padding-inline:9px}
   .data-panel{border-radius:13px}
   .record-tools,.record-pager,.selected-bar{padding:var(--space-md)}
-  .record-tools .register-filters :is(select,.multi-filter){max-width:100%;flex:1 1 145px;min-width:0}
+  .record-tools .register-filters :is(.multi-filter,.filter-trigger){flex:1 1 124px;min-width:max-content}
   .records-grid{font-size:.83rem}
   .records-grid td,.records-grid th{padding-inline:var(--space-sm)}
   .dates-filter input{width:135px}
@@ -980,7 +986,6 @@ dialog.cycle-dialog{
 .cycle-bar input[type=search]{flex:1 1 160px;max-width:240px}
 .cycle-dialog .grid-scroll{min-height:105px;max-height:55dvh;overflow:auto;overscroll-behavior:contain;border-top:1px solid var(--border)}
 @media(min-width:721px){
-  .cycle-bar .multi-filter{width:184px}
   .cycle-dialog .grid-scroll{scrollbar-gutter:stable}
   .cycle-dialog .records-grid{table-layout:fixed;min-width:790px;--check-column:54px}
   .cycle-dialog .records-grid .cycle-choose{width:var(--check-column)}
@@ -1024,7 +1029,7 @@ dialog.cycle-dialog{
   .cycle-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
   .cycle-tabs button{white-space:normal;padding:6px 2px;height:100%}
   .cycle-dialog .cycle-bar input[type=search]{flex:1 1 130px;min-width:0;font-size:.84rem}
-  .cycle-bar .multi-filter{flex:1 1 90px;max-width:42%}
+  .cycle-bar .multi-filter{flex:1 1 108px;min-width:max-content}
   .cycle-bar button:not(.cycle-tabs button){padding-inline:var(--space-sm)}
   .cycle-dialog .records-grid,.cycle-dialog tbody,.cycle-dialog thead{display:block}
   .cycle-dialog thead{position:sticky;top:0;z-index:1}
