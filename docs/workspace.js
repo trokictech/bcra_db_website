@@ -1,7 +1,7 @@
-import {openAssignments,symbol} from './assignments.js?v=drawer12'
-import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=drawer12'
+import {openAssignments,symbol} from './assignments.js?v=drawer13'
+import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=drawer13'
 import {records,reviewLegacy,directoryRecords,assignCities} from './connection.js?v=cycles5'
-import {openRecord,contractLabels,contractFlags,contractBand} from './record-forms.js?v=drawer12'
+import {openRecord,contractLabels,contractFlags,contractBand} from './record-forms.js?v=drawer13'
 import {tables,labels,ageLimits,sum,localDay,anniversary,summarize,dateShortcuts,hasNotes,changeProgram,filterCounts,filterRows,sortRows,share,csv} from './ledger.js?v=stripes9'
 import {renewalReview,rolloverReview} from './renewals.js?v=stripes9'
 

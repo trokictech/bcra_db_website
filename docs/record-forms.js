@@ -515,7 +515,7 @@ function directoryLink(c,s,r,[key,label,table,target]){
   return linked?btn(linked.name,()=>s.go(target,id),'rf-related'):r[key]
 }
 
-function profileFields(c,s,type,r,review){
+function profileFields(c,s,type,r,review,ageInHeader=false){
   const donor=type==='donor'
   const family=!donor&&r.kind==='family'
   const dl=node('dl','rf-facts rf-contact')
@@ -537,7 +537,7 @@ function profileFields(c,s,type,r,review){
     detail('responsible_party','Responsible party')
     detail('responsible_relationship','Relationship')
   }else detail('dob','Date of birth',r.dob?together(dateText(r.dob),
-    !review?.ageBand&&review?.age!=null?'Age '+review.age:null):null)
+    !ageInHeader&&review?.age!=null?'Age '+review.age:null):null)
   if(!donor&&!family)detail('city','City',directoryLink(c,s,r,directoryKeys[0]))
   detail('phone','Phone')
   detail('email','Email')
@@ -788,6 +788,33 @@ function profilePhoto(c,s,r){
   }
 }
 
+function canPromote(contracts,term){
+  return term?.program==='orphan'&&!contracts.some(e=>e.program==='student'&&e.start_on>term.start_on)
+}
+
+/* The age warning and the right to change programs are independent. */
+function ageRow(c,s,record,contracts,active,review){
+  const offer=c.canEdit&&canPromote(contracts,active)
+  if(!offer&&!review.ageBand)return null
+  const reached=review.ageBand==='reached'
+  const flag=review.ageBand?(reached?' flag-red':' flag-amber'):''
+  const notice=node('p','rf-age-notice row-status'+flag,
+    review.age==null?'Missing date of birth':'Age '+review.age)
+  if(review.limitDate&&(reached||review.ageBand==='approaching')){
+    const birthday=node('time','',dateText(review.limitDate))
+    birthday.dateTime=review.limitDate
+    notice.append(node('span','rf-age-divider',' · '),
+      node('span','rf-birthday',(reached?'Turned ':'Turns ')+review.limit+' on ',birthday))
+  }
+  const row=node('div','rf-age-row',notice)
+  if(offer){
+    const promote=s.buttonFor('Promote to student','promote',record.id,{enrollment_id:active.id},'rf-promote')
+    promote.prepend(icon('promote'))
+    row.append(promote)
+  }
+  return row
+}
+
 /* One administration pencil for the current term. A historical term always
    keeps its own enrollment ID and cannot change directory assignments. */
 function administration(c,s,record,contracts,active,selectedId){
@@ -870,13 +897,9 @@ function administration(c,s,record,contracts,active,selectedId){
     const pencil=sectionPencil('administration',()=>edit(pencil,active,true))
     header.append(pencil)
     if(!active){
-      const add=btn('Add contract',()=>edit(add,null,false),'rf-promote')
+      const add=btn('Add contract',()=>edit(add,null,false),'rf-add-contract')
       s.addContract=add.onclick
       section.append(add)
-    }else if(active.program==='orphan'&&!contracts.some(e=>e.program==='student'&&e.start_on>active.start_on)){
-      const promote=s.buttonFor('Promote to student','promote',record.id,{enrollment_id:active.id},'rf-promote')
-      promote.append(icon('next'))
-      section.append(promote)
     }
   }
   const others=contracts.filter(e=>e!==active)
@@ -1264,13 +1287,8 @@ function profile(c,s,type,record,defaults){
     body.append(funds(related))
     c.enrollmentFields=enrollmentReview(d,today)
     const review=c.enrollmentFields(record,active)
-    if(review.ageBand==='missing')body.append(node('p','rf-age-notice row-status flag-amber','Missing date of birth'))
-    else if(review.ageBand){
-      const reached=review.ageBand==='reached'
-      const birthday=(reached?'Turned ':'Turns ')+review.limit+' on '+dateText(review.limitDate)
-      body.append(node('p','rf-age-notice row-status '+(reached?'flag-red':'flag-amber'),
-        'Age '+review.age+' · '+birthday))
-    }
+    const age=ageRow(c,s,record,contracts,active,review)
+    if(age)body.append(age)
     if(record.kind==='person')profilePhoto(c,s,record)
     administration(c,s,record,contracts,active,defaults.enrollment_id)
     let action
@@ -1278,7 +1296,7 @@ function profile(c,s,type,record,defaults){
       action=shortcut('Add sponsorship','sponsorship',active?nextCoverage(c,active,sponsorships):{beneficiary_id:record.id})
     }
     body.append(sponsorshipHistory(c,s,sponsorships,grouped,action,active?.program))
-    profileFields(c,s,type,record,review)
+    profileFields(c,s,type,record,review,!!age)
     programDetails(c,s,record,active)
   }else if(type==='sponsorship'){
     const pledges=c.commitments(record)
@@ -1458,7 +1476,7 @@ function contactForm(c,s,type,opts){
 function promoteForm(c,s,r,opts){
   const contracts=c.contractsFor(r.id)
   const e=contracts.find(x=>x.program==='orphan'&&(!opts.enrollment_id||x.id===opts.enrollment_id))
-  if(!e||contracts.some(x=>x.program==='student'&&x.start_on>e.start_on))return blocked(s,'No orphan contract is eligible for promotion.')
+  if(!canPromote(contracts,e))return blocked(s,'No orphan contract is eligible for promotion.')
   const covered=c.d.sponsorships.filter(x=>x.enrollment_id===e.id)
   const last=ordered(covered,'end_on')[0]
   const earliest=moveDays(last?.end_on||e.start_on,1)

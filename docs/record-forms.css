@@ -2,12 +2,16 @@
 dialog.rf-sheet{
   position:fixed;inset:0 0 0 auto;width:min(100vw,610px);height:100%;height:100dvh;
   max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;
-  --paper:#fff;--rf-soft:#f6f8f9;--rf-pad:clamp(16px,4vw,26px);
+  --paper:#fff;--rf-soft:#f6f8f9;--rf-pad:20px;
   background:var(--paper);box-shadow:-12px 0 56px #102b3421;overflow:hidden;overscroll-behavior:contain;
   font-variant-numeric:tabular-nums
 }
 dialog.rf-sheet::backdrop{background:#13272e52;backdrop-filter:blur(3px)}
 .rf-shell{height:100%;display:flex;flex-direction:column;min-height:0}
+/* Keep the fixed header and footer aligned with the scrolling content,
+   including on systems with a permanent scrollbar. */
+.rf-shell>:is(.rf-head,.rf-bottom){overflow:hidden;flex-shrink:0}
+.rf-shell>:is(.rf-head,.rf-body,.rf-review,.rf-bottom){scrollbar-gutter:stable;scrollbar-width:thin}
 .rf-head,.rf-between,.rf-actions,.rf-row-actions,.rf-split-size,.rf-type,.rf-total-wrap,.rf-chips{display:flex;align-items:center;gap:10px}
 .rf-head,.rf-between{justify-content:space-between}
 .rf-head{padding:18px var(--rf-pad) 14px;align-items:flex-start}
@@ -36,7 +40,6 @@ dialog.rf-sheet::backdrop{background:#13272e52;backdrop-filter:blur(3px)}
 .rf-caution,.rf-info{font-size:.87rem;line-height:1.5;margin-top:16px;padding:13px 15px;border-radius:10px;background:#fcf1d9;color:#7b5017}
 .rf-info{color:var(--pine);background:var(--mint)}
 .rf-sheet .row-status{white-space:normal;max-width:100%}
-.rf-profile .rf-age-notice{font-size:.87rem;margin:14px 2px 0;color:var(--ink)}
 .rf-facts{margin:12px 0 0;display:grid;gap:10px}
 .rf-facts>div{display:grid;align-items:baseline;grid-template-columns:minmax(100px,33%) 1fr;gap:10px;font-size:.9rem}
 .rf-facts dd{text-align:left;font-weight:500;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -192,18 +195,21 @@ button.rf-note-toggle:hover:enabled{background:none;text-decoration:underline;te
 /* Shared record, directory and form hierarchy. */
 .rf-sheet{
   --rf-section:13px;--rf-label:12px;--rf-value:12px;
-  --rf-inset:12px;--rf-gap:22px;--ink:#182c2e;--muted:#52666a
+  --rf-inset:12px;--rf-indent:12px;--rf-gap:22px;--ink:#182c2e;--muted:#52666a
 }
 .rf-sheet .rf-type{font-size:12px;font-weight:700;letter-spacing:.065em;text-transform:uppercase}
 .rf-sheet .rf-head h2{font-size:24px;font-weight:700;letter-spacing:-.03em}
 .rf-sheet .rf-body>.rf-block{padding-top:15px}
 .rf-sheet .rf-body>.rf-block:first-child{padding-top:5px}
+/* Only top-level sections reserve space for the header inset. Bands span
+   the same width as the totals, with one further indent for field labels. */
+.rf-sheet :is(.rf-body,.rf-review)>.rf-block{padding-inline:var(--rf-inset)}
 .rf-sheet :is(.rf-body,.rf-review)>.rf-block>:is(h3,.rf-between:first-child){
-  min-height:35px;background:#eff3f5;border-radius:7px;padding:0 4px 0 var(--rf-inset);
+  min-height:44px;background:#eff3f5;border-radius:9px;padding:5px 6px 5px var(--rf-inset);
   display:flex;align-items:center;margin:0 calc(0px - var(--rf-inset));gap:4px 8px
 }
 .rf-sheet :is(.rf-body,.rf-review)>.rf-block>:is(.rf-field,.rf-pair,.rf-facts:not(.rf-contact)){
-  margin-inline:var(--rf-inset)
+  margin-inline:var(--rf-indent)
 }
 .rf-sheet .rf-block h3{
   color:#253f42;font-size:var(--rf-section);font-weight:800;letter-spacing:.055em;
@@ -217,13 +223,21 @@ button.rf-note-toggle:hover:enabled{background:none;text-decoration:underline;te
   font-size:var(--rf-label);font-weight:650;letter-spacing:.055em;line-height:1.4;
   text-transform:uppercase;color:#233b3e
 }
-.rf-sheet .rf-metrics{padding:12px 14px;gap:12px;border-radius:12px}
-.rf-sheet .rf-metrics>div{gap:3px}
+.rf-sheet .rf-metrics{padding:11px var(--rf-inset);gap:4px;border-radius:9px}
+.rf-sheet .rf-metrics>div{gap:3px;flex:1 1 0}
 .rf-sheet .rf-metrics span{color:#2d514b}
 .rf-sheet .rf-metrics strong{font-size:19px;font-weight:700}
 .rf-sheet .rf-metrics .has-balance strong{color:#995014}
-.rf-sheet .rf-profile .rf-age-notice{font-size:var(--rf-value);font-weight:400;line-height:1.52;margin:15px 0 0}
-.rf-sheet .rf-contact{gap:11px var(--rf-gap);margin:11px var(--rf-inset) 0}
+.rf-sheet .rf-age-row{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:11px 0;min-height:50px
+}
+.rf-sheet .rf-profile>.rf-age-row+.rf-admin{padding-top:0}
+.rf-sheet .rf-age-notice{
+  min-width:0;font-size:12.5px;font-weight:400;line-height:1.5;padding-left:var(--rf-inset)
+}
+.rf-age-notice time{white-space:nowrap}
+.rf-sheet .rf-contact{gap:11px var(--rf-gap);margin:11px var(--rf-indent) 0}
 .rf-sheet .rf-contact>div{flex-basis:calc((100% - var(--rf-gap)) / 2);gap:2px}
 .rf-sheet .rf-facts dd,.rf-sheet .rf-note-copy,.rf-sheet .rf-profile .rf-empty,.rf-sheet .rf-note{
   font-size:var(--rf-value);font-weight:400;line-height:1.52;letter-spacing:0;min-width:0
@@ -239,17 +253,25 @@ button.rf-note-toggle:hover:enabled{background:none;text-decoration:underline;te
 }
 .rf-sheet .dir-counter{margin-top:6px}
 .rf-sheet .dir-manage{border:0;background:none;min-height:34px}
+.rf-sheet .city-links>:is(.dir-add,.city-tags){margin-inline:var(--rf-indent)}
 .rf-sheet .rf-admin .rf-term,.rf-sheet .rf-program .rf-contact+.rf-contact{border-top:1px solid #e3eaeb;margin-top:12px;padding-top:11px}
 .rf-program .rf-secondary{display:block;color:var(--muted)}
 .rf-program dd.rf-missing{color:var(--muted)}
-.rf-sheet .rf-promote{
+.rf-sheet .rf-add-contract{
   background:none;border:0;color:var(--green);padding:6px 8px;gap:4px;
-  font-size:var(--rf-value);font-weight:600;letter-spacing:0;min-height:34px;margin:5px 0 -4px calc(var(--rf-inset) - 8px)
+  min-height:34px;margin:5px 0 -4px calc(var(--rf-indent) - 8px)
 }
-.rf-promote svg,.rf-period-toggle svg,.rf-past summary svg{width:15px;height:15px}
+.rf-sheet .rf-age-row button.rf-promote{
+  background:#f4fbf8;border:1px solid var(--green);border-radius:7px;color:var(--green);
+  padding:6px 12px;gap:8px;min-height:34px;flex:none;
+  font-size:11.5px;letter-spacing:.048em;font-weight:750
+}
+.rf-sheet .rf-age-row button.rf-promote:hover:enabled{color:#fff;background:var(--green)}
+.rf-promote svg{width:18px;height:18px;flex:none}
+.rf-period-toggle svg,.rf-past summary svg{width:15px;height:15px}
 .rf-period-toggle svg,.rf-past[open] summary svg{transform:rotate(90deg)}
 .rf-period-toggle[aria-expanded=true] svg{transform:rotate(-90deg)}
-.rf-past{margin:11px var(--rf-inset) 0;font-size:var(--rf-value)}
+.rf-past{margin:11px var(--rf-indent) 0;font-size:var(--rf-value)}
 .rf-past summary{
   display:inline-flex;align-items:center;gap:6px;list-style:none;cursor:pointer;
   font-weight:600;color:var(--green);min-height:28px
@@ -269,8 +291,8 @@ button.rf-note-toggle:hover:enabled{background:none;text-decoration:underline;te
 .rf-range-separator{color:#74878c;text-align:center}
 .rf-admin .rf-coverage{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 5px}
 .rf-admin .rf-coverage time{white-space:nowrap}
-.rf-profile .rf-empty{margin:8px var(--rf-inset) 0}
-.rf-editing .rf-profile .rf-contact{margin:12px var(--rf-inset) 0;gap:12px var(--rf-gap)}
+.rf-sheet .rf-block>.rf-empty,.rf-profile .rf-empty{margin:8px var(--rf-indent) 0}
+.rf-editing .rf-profile .rf-contact{margin:12px var(--rf-indent) 0;gap:12px var(--rf-gap)}
 .rf-editing .rf-profile .rf-contact>div{flex-basis:calc((100% - var(--rf-gap)) / 2)}
 .rf-sheet .rf-profile .rf-pair{column-gap:var(--rf-gap)}
 .rf-editing .rf-profile>.rf-block>.rf-between{margin-bottom:13px}
@@ -279,16 +301,25 @@ button.rf-note-toggle:hover:enabled{background:none;text-decoration:underline;te
 .rf-sheet .rf-field :is(input,select,textarea){font-size:14px;font-weight:400}
 .rf-sheet .rf-hint{font-size:12px}
 .rf-sheet .rf-block>.rf-facts:not(.rf-contact)>div{grid-template-columns:minmax(90px,33%) minmax(0,1fr)}
+@media(max-width:595px){
+  dialog.rf-sheet{--rf-pad:16px;--rf-inset:10px;--rf-indent:7px;--rf-gap:16px}
+}
 @media(max-width:550px){
-  .rf-sheet{--rf-inset:7px;--rf-gap:16px}
   .rf-sheet .rf-head h2{font-size:22px}
-  .rf-sheet .rf-metrics{gap:10px;padding:11px 12px}
   .rf-sheet .rf-metrics strong{font-size:clamp(.98rem,4.5vw,1.18rem)}
   .rf-sheet .rf-body>.rf-block{padding-top:12px}
   .rf-sheet .rf-profile .rf-contact>div[data-field=email],.rf-sheet .rf-editing .rf-contact>div{flex-basis:100%}
   .rf-sheet .rf-add{padding-inline:5px;min-height:38px}
-  .rf-sheet :is(.rf-period-toggle,.rf-promote,.rf-past summary){min-height:42px}
+  .rf-sheet :is(.rf-period-toggle,.rf-add-contract,.rf-past summary){min-height:42px}
   .rf-sheet .rf-field :is(input,select,textarea){font-size:16px}
+}
+@media(max-width:455px){
+  dialog.rf-sheet{--rf-pad:12px;--rf-inset:9px}
+  .rf-sheet .rf-age-notice{font-size:11.5px}
+  .rf-age-row:has(.rf-promote) .rf-age-divider{display:none}
+  .rf-age-row:has(.rf-promote) .rf-birthday{display:block}
+  .rf-sheet .rf-age-row button.rf-promote{padding-inline:8px;font-size:11px;gap:5px;letter-spacing:.02em}
+  .rf-sheet .rf-metrics span{font-size:11px;letter-spacing:.02em}
 }
 @media(max-width:440px){
   .rf-admin .rf-coverage{display:grid;grid-template-columns:auto}
@@ -296,7 +327,14 @@ button.rf-note-toggle:hover:enabled{background:none;text-decoration:underline;te
 }
 @media(max-width:380px){
   .rf-add-kind{display:none}
-  .rf-sheet .rf-metrics>div:last-child:nth-child(3){flex-basis:100%}
+  .rf-sheet .rf-metrics>div:last-child:nth-child(3){flex-grow:1.2}
+}
+@media(max-width:350px){
+  dialog.rf-sheet{--rf-pad:9px;--rf-inset:8px}
+  .rf-sheet .rf-age-row button.rf-promote{max-width:131px;white-space:normal;text-align:left}
+}
+@media(pointer:coarse){
+  .rf-sheet .rf-age-row button.rf-promote{min-height:44px}
 }
 @media(max-width:365px){
   .rf-sheet .rf-contact:not(.rf-term)>div{flex-basis:100%}
@@ -304,20 +342,21 @@ button.rf-note-toggle:hover:enabled{background:none;text-decoration:underline;te
 
 /* Actions use compact capitals. Names, dates and monetary values keep their
    natural case even when they link to another record. */
-.rf-sheet :is(button.rf-promote,button.rf-add,button.rf-period-toggle,button.rf-note-toggle,
+.rf-sheet :is(button.rf-promote,button.rf-add-contract,button.rf-add,button.rf-period-toggle,button.rf-note-toggle,
   .rf-past summary,.rf-actions button,.rf-row-actions button,button.rf-more,button.dir-add,button.dir-manage),
 .rf-question .rf-actions button{
   font-size:11px;letter-spacing:.065em;text-transform:uppercase;font-weight:700;line-height:16px
 }
 .rf-sheet .rf-body>.rf-cycles>.rf-between:has(.rf-switch){
-  display:grid;grid-template-columns:1fr auto 1fr;column-gap:8px;align-items:center;
-  min-height:43px;padding:5px var(--rf-inset)
+  display:grid;grid-template-columns:auto 1fr auto;column-gap:8px;align-items:center;
+  padding:5px var(--rf-inset)
 }
+.rf-cycles .rf-count{white-space:nowrap}
 .rf-cycles>.rf-between .rf-add{justify-self:end;padding:4px 0;white-space:nowrap;min-height:32px}
 .rf-cycles>.rf-between .rf-add:hover:enabled{background:transparent;text-decoration:underline;text-underline-offset:3px}
 .rf-cycles button.rf-switch,.rf-cycles button.rf-switch:hover:enabled{
-  margin:0;justify-self:center;min-height:32px;gap:10px;border:0;background:transparent;color:var(--ink);
-  white-space:nowrap;font-weight:700;letter-spacing:.7px;text-transform:uppercase;font-size:12px;line-height:16px;padding:0
+  margin:0;justify-self:center;min-height:32px;gap:8px;border:0;background:transparent;color:var(--ink);
+  white-space:nowrap;font-weight:700;letter-spacing:.035em;text-transform:uppercase;font-size:11.5px;line-height:16px;padding:0
 }
 .rf-switch .rf-track{
   display:block;width:40px;flex:none;height:22px;background:#cbd6d7;
@@ -334,7 +373,6 @@ button.rf-note-toggle:hover:enabled{background:none;text-decoration:underline;te
   .rf-switch [data-mode]{transition:color .16s ease}
 }
 @media(max-width:595px){
-  .rf-sheet .rf-body>.rf-cycles>.rf-between:has(.rf-switch){grid-template-columns:auto 1fr auto}
   .rf-cycles button.rf-switch,.rf-cycles button.rf-switch:hover:enabled{font-size:11px;gap:8px;letter-spacing:.55px}
   .rf-cycles .rf-add-kind{display:none}
 }
@@ -345,7 +383,6 @@ button.rf-note-toggle:hover:enabled{background:none;text-decoration:underline;te
 }
 @media(max-width:374px){
   .rf-cycles .rf-add-kind{display:none}
-  .rf-cycles .rf-count{white-space:nowrap}
 }
 @media(pointer:coarse){
   .rf-cycles button.rf-switch,.rf-cycles button.rf-switch:hover:enabled,.rf-cycles .rf-between button.rf-add{min-height:44px}
@@ -355,19 +392,19 @@ button.rf-note-toggle:hover:enabled{background:none;text-decoration:underline;te
    Manager and Notes. Only the children of a group are indented. */
 .rf-cycles .rf-period-list{
   container-type:inline-size;margin:7px 0 0;
-  --cycle-indent:var(--rf-inset);--cycle-gap:10px;--cycle-end:34px;
+  --cycle-indent:var(--rf-indent);--cycle-gap:10px;--cycle-end:34px;
   --cycle-columns:minmax(0,1fr) 80px 80px 65px
 }
 .rf-cycles .rf-cycle-lead{min-width:0;line-height:1.45}
 .rf-cycles .rf-cycle-lead strong,.rf-cycles .rf-cycle-lead .rf-coverage{font-weight:650}
 .rf-cycles .rf-cycle-caption{display:block;font-size:12px;color:var(--muted);margin-top:2px;font-weight:400}
 .rf-cycles .rf-cycle-gap{
-  display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 10px;padding:7px var(--rf-inset);
+  display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 10px;padding:7px var(--rf-indent);
   color:var(--muted);font-size:12px
 }
 .rf-cycles .rf-cycle-gap>span:last-child{font-style:italic}
 .rf-cycles .rf-cycle-children{grid-column:1/-1}
-.rf-cycles .rf-cycle-children button.rf-cycle-child{--cycle-indent:calc(var(--rf-inset) + 18px);padding-block:5px}
+.rf-cycles .rf-cycle-children button.rf-cycle-child{--cycle-indent:calc(var(--rf-indent) + 18px);padding-block:5px}
 .rf-cycles .rf-cycle-child .rf-coverage{font-weight:450}
 .rf-cycles .rf-cycle-lead svg{display:inline-block;width:13px;height:13px;vertical-align:-2px;margin-left:5px;color:var(--green);transform:rotate(90deg)}
 .rf-cycles [aria-expanded=true] .rf-cycle-lead svg{transform:rotate(-90deg)}
@@ -448,7 +485,7 @@ button.rf-note-toggle:hover:enabled{background:none;text-decoration:underline;te
    donation it opens distinct, and leave the amount visible on narrow screens. */
 .rf-profile .rf-receipt{
   display:grid;grid-template-columns:8em minmax(0,1fr) minmax(6em,auto) 16px;
-  width:100%;gap:3px 12px;align-items:center;min-height:32px;padding:5px 12px;
+  width:100%;gap:3px 12px;align-items:center;min-height:32px;padding:5px var(--rf-indent);
   text-align:left;color:var(--ink);font-size:12px;font-weight:400;line-height:1.5;
   overflow-wrap:anywhere;letter-spacing:0
 }
@@ -475,7 +512,7 @@ button.rf-note-toggle:hover:enabled{background:none;text-decoration:underline;te
 .rf-profile .rf-contribution .rf-state{font:inherit}
 .rf-profile .rf-contribution .rf-paid{padding-left:0}
 .rf-profile .rf-financial .rf-linked-note{
-  margin:4px 12px 0;font-size:12px;color:var(--ink);overflow-wrap:anywhere
+  margin:4px var(--rf-indent) 0;font-size:12px;color:var(--ink);overflow-wrap:anywhere
 }
 .rf-profile .rf-linked-note summary{
   display:inline-flex;align-items:center;min-height:30px;gap:4px;
@@ -488,22 +525,20 @@ button.rf-note-toggle:hover:enabled{background:none;text-decoration:underline;te
 .rf-profile .rf-linked-note .rf-note-copy{
   padding:9px 12px;border-radius:8px;background:var(--rf-soft);font-size:12px;font-weight:400
 }
-.rf-profile .rf-financial .rf-history{margin-inline:12px}
+.rf-profile .rf-financial .rf-history{margin-inline:var(--rf-indent)}
 .rf-profile .rf-financial .rf-history h3{
   font-size:12px;letter-spacing:.055em;color:var(--ink);font-weight:650;text-transform:uppercase
 }
 .rf-profile .rf-financial .rf-history .rf-receipt{padding-inline:0}
-.rf-profile .rf-allocations .rf-row{padding:8px 12px;font-size:12px;min-height:40px}
+.rf-profile .rf-allocations .rf-row{padding:8px var(--rf-indent);font-size:12px;min-height:40px}
 .rf-profile .rf-allocations .rf-row-label strong{font-weight:650}
 .rf-profile .rf-allocations .rf-row-label small,.rf-profile .rf-allocations .rf-row-value{font-size:12px;font-weight:400}
 .rf-profile .rf-allocations .rf-row-value{flex:none}
 .rf-profile .rf-allocations div.rf-row::after{content:"";flex:0 0 16px}
 @media(max-width:550px){
-  .rf-profile .rf-financial .rf-linked-note,.rf-profile .rf-financial .rf-history{margin-inline:7px}
-  .rf-profile .rf-receipt{padding-inline:7px;column-gap:6px;grid-template-columns:7em minmax(0,1fr) minmax(5em,auto) 16px}
+  .rf-profile .rf-receipt{column-gap:6px;grid-template-columns:7em minmax(0,1fr) minmax(5em,auto) 16px}
   .rf-profile button.rf-receipt{min-height:42px}
   .rf-profile .rf-receipt>:nth-child(3){max-width:28vw}
-  .rf-profile .rf-allocations .rf-row{padding-inline:7px}
 }
 @media(max-width:430px){
   .rf-profile .rf-financial .rf-contact.rf-contribution{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
