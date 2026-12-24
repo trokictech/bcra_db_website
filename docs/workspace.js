@@ -359,6 +359,23 @@ export function mountWorkspace(root,org,back){
   const refresh=iconButton('','refresh','ws-refresh',()=>load())
   refresh.setAttribute('aria-label','Refresh records')
   refresh.title='Refresh records'
+  const exportButton=iconButton('Export CSV','download','ws-export',exportView)
+  const utilities=el('div','record-utilities',exportButton,refresh)
+  const size=select('',[25,50,100].map(n=>[String(n),n+' per page']),'25',value=>{
+    state[type].limit=Number(value)
+    state[type].page=0
+    draw()
+  })
+  size.setAttribute('aria-label','Rows per page')
+  const prev=iconButton('Previous','back','small',()=>{state[type].page--;draw()})
+  const next=btn('Next','small',()=>{state[type].page++;draw()})
+  prev.setAttribute('aria-label','Previous page')
+  next.setAttribute('aria-label','Next page')
+  next.append(symbol('arrow'))
+  const pageInfo=el('span','page-info')
+  pageInfo.setAttribute('aria-live','polite')
+  const steps=el('div','page-steps',prev,pageInfo,next)
+  const pager=el('div','record-pager',utilities,size,steps)
   const navigate=iconButton('Organizations','back','org-back',back)
   const side=el('aside','ws-side',el('div','ws-org',navigate,el('strong','',org.name)),nav)
   const pageTitle=el('h1',''),headingCount=el('span','ws-count'),primary=el('div','ws-buttons main-actions')
@@ -367,10 +384,10 @@ export function mountWorkspace(root,org,back){
   const cycleDates=el('div','key-periods')
   cycleDates.hidden=true
   const countSlot=el('span','ws-count-slot',headingCount)
-  const head=el('div','workspace-head',el('div','ws-title',pageTitle,countSlot),cycleDates,primary,selectedBar)
+  const head=el('div','workspace-head',el('div','ws-title',pageTitle,countSlot),primary,selectedBar,cycleDates)
   pageTitle.textContent=views.sponsorship[0]
   headingCount.hidden=true
-  const tablePanel=el('div','data-panel',toolbar,results)
+  const tablePanel=el('div','data-panel',toolbar,results,pager)
   const live=el('span','live-count ws-sr')
   const smallNav=el('select','mobile-views')
   smallNav.setAttribute('aria-label','Switch view')
@@ -557,8 +574,8 @@ export function mountWorkspace(root,org,back){
       updateButtons()
       draw()
     }
-    const controls=el('div','filter-row register-filters'),actions=primary
-    actions.replaceChildren(refresh,iconButton('Export CSV','download','ws-export',exportView))
+    const controls=el('div','filter-row register-filters')
+    primary.replaceChildren()
     const reset=iconButton('','clear','clear-filters',()=>{
       const sort=s.sort.filter(([key])=>key!=='household')
       go(type,{limit:s.limit,sort:sort.length?sort:initial(type).sort})
@@ -646,7 +663,7 @@ export function mountWorkspace(root,org,back){
       }
       if(s.note||index[type].some(hasNotes))controls.append(notes())
       controls.append(reset)
-      if(profile)actions.append(iconButton(views[type][1],'plus','primary',()=>open(type)))
+      if(profile)primary.append(iconButton(views[type][1],'plus','primary',()=>open(type)))
       updateButtons()
       toolbar.replaceChildren(row)
       return
@@ -731,11 +748,11 @@ export function mountWorkspace(root,org,back){
       controls.append(dropdown('contract','All contracts',contractChoices(cycles),detail))
       updateAgeField()
     }
-    if(canAdd(type))actions.append(iconButton(views[type][1],'plus','primary',()=>{
+    if(canAdd(type))primary.append(iconButton(views[type][1],'plus','primary',()=>{
       const {single}=programContext(s.program)
       open(type,null,single&&type!=='donation'?{program:single}:{})
     }))
-    if(!canAdd(type)&&type==='report'&&payments)actions.append(iconButton('Record donation','plus','primary',()=>open('donation')))
+    if(type==='report'&&payments)primary.append(iconButton('Record donation','plus','primary',()=>open('donation')))
     if(type==='donation')datesRow.append(dateFilter('dates').field)
     if(type==='beneficiary'){
       for(const [kind,label] of [['city','All cities'],['manager','All managers'],['partner','All local organizations']]){
@@ -759,14 +776,6 @@ export function mountWorkspace(root,org,back){
     }
     if(type==='donor'||type==='donation')controls.append(notes())
     else datesRow.append(notes())
-    if(profile&&index.sponsorship.length&&['beneficiary','sponsorship'].includes(type)){
-      actions.insertBefore(iconButton('Roll over cycle','rollover','small',()=>{
-        if(!data||refresh.disabled||writing)return
-        const refreshAfter=note=>load(note,true)
-        const previous=type==='sponsorship'&&!badRange()?()=>renewalReview(context(),matching(),refreshAfter):null
-        rolloverReview(context(),refreshAfter,previous)
-      }),actions.lastElementChild)
-    }
     if(datesRow.childElementCount){
       const panel=attachPanel(showFilters,datesRow,null,()=>datesRow.firstElementChild.firstElementChild)
       datesRow.onkeydown=event=>{
@@ -866,14 +875,24 @@ export function mountWorkspace(root,org,back){
     cycleDates.hidden=!showsContract(type)
     cycleDates.replaceChildren()
     if(cycleDates.hidden)return
+    const pair=el('div','cycle-pair')
     for(const [key,label,range] of cycles){
       const matches=(s.from===range.start&&s.to===range.end)||(s.contractFrom===range.start&&s.contractTo===range.end)||
         choicesOf(s.contract).includes(key)||choicesOf(s.eligibility).some(value=>value.startsWith(key))
-      cycleDates.append(el('span','key-period'+(matches?' selected-period':''),el('strong','',label),dateRange(range)))
+      if(pair.childElementCount)pair.append(symbol('arrow'))
+      pair.append(el('span','key-period'+(matches?' selected-period':''),el('strong','',label),dateRange(range)))
     }
-    if(!cycles.length)cycleDates.append('No current cycle configured')
+    cycleDates.append(cycles.length?pair:'No current cycle configured')
     if(choicesOf(s.contract).includes('year'))cycleDates.append(el('span','key-period selected-period',el('strong','','Next 12 months'),
       dateRange({start:today,end:anniversary(today,1)})))
+    if(profile&&index.sponsorship.length&&['beneficiary','sponsorship'].includes(type)){
+      cycleDates.append(iconButton('Roll over cycle','rollover','small',()=>{
+        if(!data||refresh.disabled||writing)return
+        const refreshAfter=note=>load(note,true)
+        const previous=type==='sponsorship'&&!badRange()?()=>renewalReview(context(),matching(),refreshAfter):null
+        rolloverReview(context(),refreshAfter,previous)
+      }))
+    }
   }
   /* Build the footer from the same columns and full matching set as the
      table. Only the body is paginated. Review rows stay outside the ledger. */
@@ -903,6 +922,25 @@ export function mountWorkspace(root,org,back){
     if(showActions)line.append(el('td','total-spacer'))
     return el('tfoot','record-totals',line)
   }
+  /* Keep the footer mounted across redraws so the controls retain focus and
+     Refresh stays available even when a filter returns no records. */
+  function updatePager(s,total){
+    size.hidden=steps.hidden=!total
+    if(!total){
+      s.page=0
+      pageInfo.replaceChildren()
+      return 0
+    }
+    const pages=Math.ceil(total/s.limit)
+    s.page=Math.min(s.page,pages-1)
+    const first=s.page*s.limit
+    size.value=String(s.limit)
+    prev.disabled=!s.page
+    next.disabled=s.page+1>=pages
+    const range=count(first+1)+'–'+count(Math.min(first+s.limit,total))+' of '+count(total)
+    pageInfo.replaceChildren('Page '+count(s.page+1)+' of '+count(pages)+' ',el('span','page-range','('+range+')'))
+    return first
+  }
   function draw(restore){
     hint.hide()
     /* Keep a scrolled column in view when filters or pagination rebuild this table. */
@@ -913,10 +951,13 @@ export function mountWorkspace(root,org,back){
     actionObserver?.disconnect()
     const s=state[type]
     showCycles(s)
-    primary.hidden=false
+    primary.hidden=!primary.childElementCount
     selectedBar.hidden=true
     selectedBar.replaceChildren()
-    if(badRange()){
+    const invalid=badRange()
+    exportButton.disabled=invalid
+    if(invalid){
+      updatePager(s,0)
       headingCount.hidden=true
       live.textContent='Choose an end date on or after the start date.'
       results.replaceChildren(el('p','status error',live.textContent))
@@ -925,9 +966,7 @@ export function mountWorkspace(root,org,back){
     headingCount.hidden=false
     const {single,mixed}=programContext(s.program)
     const rows=matching(),cols=columnsFor(type,single)
-    const pages=Math.max(1,Math.ceil(rows.length/s.limit))
-    s.page=Math.min(s.page,pages-1)
-    const first=s.page*s.limit
+    const first=updatePager(s,rows.length)
     live.textContent=count(rows.length)+' of '+count(index[type].length)+' '+(type==='report'?'pledges':views[type][0].toLowerCase())
     headingCount.textContent=rows.length===index[type].length?count(rows.length):count(rows.length)+' / '+count(index[type].length)
     results.replaceChildren()
@@ -1179,15 +1218,6 @@ export function mountWorkspace(root,org,back){
       actionObserver.observe(grid)
     }
     checkOverlap()
-    if(rows.length<=25)return
-    const next=btn('Next','small',()=>{s.page++;draw()})
-    next.append(symbol('arrow'))
-    const prev=iconButton('Previous','back','small',()=>{s.page--;draw()})
-    next.disabled=s.page+1>=pages;prev.disabled=!s.page
-    const size=select('',[25,50,100].map(n=>[String(n),n+' per page']),String(s.limit),value=>{s.limit=Number(value);s.page=0;draw()})
-    size.setAttribute('aria-label','Rows per page')
-    results.append(el('div','record-pager',el('span','',count(first+1)+'–'+count(Math.min(first+s.limit,rows.length))+' of '+count(rows.length)),
-      size,prev,el('span','','Page '+count(s.page+1)+' of '+count(pages)),next))
   }
   load()
   const stop=()=>{hint.hide();actionObserver?.disconnect();stopped=true;generation++;data=index=null;root.replaceChildren()}
