@@ -1,5 +1,5 @@
 import {icon} from './icons.js?v=glyphs1'
-import {ageAt,ageLimits,enrollmentReview,phase} from './ledger.js?v=register1'
+import {ageAt,ageLimits,cycleLabel,enrollmentReview,phase,settlement} from './ledger.js?v=cycleView1'
 
 /* Organization-scoped records. A drawer receives a snapshot and writes only
    through the parent workspace, which owns the active session and refresh. */
@@ -117,10 +117,11 @@ function row(title,sub,value,open){
   if(open)el.append(icon('next'))
   return el
 }
-function paymentState(pledged,due){
-  const label=!pledged?'No pledge':!due?'Paid':due<pledged?'Partial':'Unpaid'
-  const state=!pledged?'flag-amber':!due?'rf-paid':due<pledged?'rf-due flag-amber':'rf-due flag-red'
-  return node('span','rf-state row-status '+state,label)
+function paymentBalance(pledge,due,money){
+  const amount=Number(pledge.amount_minor)
+  const label=amount?settlement(amount,Number(pledge.allocated_minor)):'No pledge'
+  const flag=label==='Partial'?' flag-amber':label==='Unpaid'?' flag-red':''
+  return node('span','rf-balance row-status'+flag,money(due),node('small','',label))
 }
 function timeline(title,rows,build,empty,action){
   const header=sectionTitle(title,action)
@@ -1346,8 +1347,9 @@ function profile(c,s,type,record,defaults){
     const person=ward.get(record.beneficiary_id)
     const link=buttonFor('View beneficiary','beneficiary',record.beneficiary_id,{enrollment_id:e.id},'rf-add')
     link.append(icon('next'))
-    body.append(funds(pledges),node('section','rf-block rf-financial',sectionTitle('Cycle',link),
-      financialFacts([['Status',phase(record.start_on,record.end_on,today)],['Dates',coverageDates(record)]]),
+    const cycle=cycleLabel(record.start_on,record.end_on,d.org_cycles||[],today)
+    body.append(funds(pledges),node('section','rf-block rf-financial',sectionTitle(cycle,link),
+      financialFacts([['Dates',coverageDates(record)]]),
       linkedNote(person,'Beneficiary',s.view)))
     if(!pledges.length)body.append(node('p','rf-empty row-status flag-amber','No pledges recorded.'))
     for(const p of pledges){
@@ -1361,8 +1363,8 @@ function profile(c,s,type,record,defaults){
         financialFacts([['Name',donorLink(p.donor_id)],['Pledged on',p.made_on?dateText(p.made_on):null],
           ['Campaign',campaign.get(p.campaign_id)?.name],['Transaction ID',p.legacy_transid]]),
         linkedNote(person,role,s.view),
-        financialFacts([['Pledged',money(p.amount_minor)],['Paid',money(p.allocated_minor)],['Due',money(due)],
-          ['Status',paymentState(Number(p.amount_minor),due)]],'rf-contribution'))
+        financialFacts([['Pledged',money(p.amount_minor)],['Paid',money(p.allocated_minor)],
+          ['Balance',paymentBalance(p,due,money)]],'rf-contribution'))
       if(payments.length)part.append(timeline('Payment history',payments,({amount_minor,donation})=>
         paymentReceipt(c,s,donation,amount_minor)))
       body.append(part)

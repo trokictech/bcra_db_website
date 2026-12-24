@@ -60,7 +60,7 @@ export function dateShortcuts(cycles,today){
   const options=[]
   if(i>=0){
     const current=list[i],previous=list[i-1],next=list[i+1],later=list[i+2]
-    options.push(['current','This cycle',current])
+    options.push(['current','Current cycle',current])
     if(contiguous(previous,current))options.push(['last','Previous cycle',previous])
     if(contiguous(current,next)){
       options.push(['next','Next cycle',next])
@@ -71,6 +71,18 @@ export function dateShortcuts(cycles,today){
   }
   return [...options,['year','This year',{start:y+'-01-01',end:y+'-12-31'}],
     ['previous','Last year',{start:(y-1)+'-01-01',end:(y-1)+'-12-31'}]]
+}
+/* The cycle containing a sponsorship is independent of when it was entered
+   or paid. Legacy agreements sometimes cross several scheduled cycles. */
+export function cycleLabel(start,end,schedule,today,shortcuts=dateShortcuts(schedule,today)){
+  if(!start||!end)return 'Custom dates'
+  for(const [key,label,range] of shortcuts){
+    if(['last','current','next','later'].includes(key)&&start>=range.start&&end<=range.end)return label
+  }
+  const cycle=cyclesFor(schedule,Number(start.slice(0,4))).find(c=>c.start<=start&&c.end>=start)
+  if(!cycle)return 'Custom dates'
+  if(end>cycle.end)return 'Multiple cycles'
+  return cycle.end<today?'Past cycle':'Future cycle'
 }
 /* The profile and every register classify the same enrollment against
    today's date and the organization's own cycle boundaries. */
@@ -276,6 +288,15 @@ function matchesHousehold(r,household){
   return household==='unknown'&&householdSize(r)==null
 }
 const linkFilters=['program','period','campaign_id','campaign','beneficiary_id']
+/* A receipt can contain multiple allocations. The same allocation must
+   match the selected cycle, campaign, program and beneficiary. */
+function matchLinks(state){
+  const fields=matchFields(state,linkFilters)
+  const {cycleFrom,cycleTo,unlinked}=state
+  if(!cycleFrom&&!cycleTo&&!unlinked)return fields
+  return link=>(!fields||fields(link))&&(unlinked?!link.start:
+    !!link.start&&within(link.start,link.end,cycleFrom,cycleTo))
+}
 const exactFilters=['status','role','manager','donor_id','city_id','manager_id','local_organization_id']
 function matchFields(state,keys){
   const exact=[]
@@ -291,7 +312,7 @@ function matchFields(state,keys){
 }
 export function filterRows(rows,state,searchCache){
   const {q,from,to,warning}=state
-  const exact=matchFields(state,exactFilters),linked=matchFields(state,linkFilters)
+  const exact=matchFields(state,exactFilters),linked=matchLinks(state)
   const payments=choicesOf(state.payment)
   const contracts=choicesOf(state.contract),eligibility=choicesOf(state.eligibility)
   const households=choicesOf(state.household),noteFilters=choicesOf(state.note)
@@ -344,7 +365,7 @@ export function filterCounts(rows,state,key,values,cache){
   if(rows[0]?.links&&linkFilters.includes(key)){
     const choice={...state,[key]:''}
     const matches=filterRows(rows,choice,cache)
-    const linked=matchFields(choice,linkFilters)
+    const linked=matchLinks(choice)
     if(counts.has(''))counts.set('',matches.length)
     for(const row of matches){
       const seen=new Set()

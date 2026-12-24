@@ -1,11 +1,11 @@
 import {icon as symbol} from './icons.js?v=glyphs1'
-import {openAssignments} from './assignments.js?v=glyphs1'
-import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=glyphs1'
+import {openAssignments} from './assignments.js?v=cycleView1'
+import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=cycleView1'
 import {records,reviewLegacy,directoryRecords,assignCities} from './connection.js?v=cycles5'
-import {openRecord,contractLabels,contractFlags,contractBand} from './record-forms.js?v=glyphs1'
-import {tables,labels,ageLimits,sum,localDay,anniversary,summarize,dateShortcuts,hasNotes,changeProgram,choicesOf,selection,programContext,filterCounts,filterRows,sortRows,share,csv} from './ledger.js?v=register1'
-import {multiFilter} from './filters.js?v=glyphs1'
-import {renewalReview,rolloverReview} from './renewals.js?v=glyphs1'
+import {openRecord,contractLabels,contractFlags,contractBand} from './record-forms.js?v=cycleView1'
+import {tables,labels,ageLimits,sum,localDay,anniversary,summarize,dateShortcuts,cycleLabel,hasNotes,changeProgram,choicesOf,selection,programContext,filterCounts,filterRows,sortRows,share,csv} from './ledger.js?v=cycleView1'
+import {multiFilter,attachPanel} from './filters.js?v=cycleView1'
+import {renewalReview,rolloverReview} from './renewals.js?v=cycleView1'
 
 const views={
   sponsorship:['Sponsorships','New sponsorship','name program primary secondary start end period total paid due status','end',-1],
@@ -28,8 +28,8 @@ const amountRoles={total:'pledged',share:'pledged',paid:'paid',due:'due',donated
 const amounts=new Set(Object.keys(amountRoles))
 const paymentHelp=['Payment status','The row shows all pledges for this person across all cycles. The payment filter matches any individual pledge. Each person counts once.']
 const columnHelp={
-  donor:{payment:paymentHelp,donated:['Donated','All donations received, including direct gifts. Paid includes only money applied to pledges.']},
-  beneficiary:{payment:paymentHelp},
+  donor:{due:paymentHelp,donated:['Donated','All donations received, including direct gifts. Paid includes only money applied to pledges.']},
+  beneficiary:{due:paymentHelp},
   donation:{status:['Legacy settlements','Legacy settlements use the original paid date and full pledge amount. Reconcile these entries before combining them with accounting exports.'],
     paid:['Receipt amount','Each matching receipt counts once at its full amount, even when it covers several campaigns or sponsorships.']},
   report:{share:['Pledge calculation','Each sponsor has one row per pledge. In range prorates the pledge by the days in the selected period. Paid and Balance cover the full pledge.']},
@@ -41,14 +41,13 @@ const showsContract=type=>type==='beneficiary'||agreementView(type)
 /* Keep the individual columns in exports, renewal selection and sorting.
    The register groups identity details under the relevant person's name. */
 const visibleColumns={
-  beneficiary:'name age end primary status total paid due payment',
-  sponsorship:'name age primary secondary contractEnd end total paid due status',
-  report:'primary name age contractEnd end total share paid due status',
-  donor:'name contact period count total paid due payment donated',
+  beneficiary:'name age end primary status total paid due',
+  sponsorship:'name age primary secondary contractEnd end total paid due',
+  report:'primary name age contractEnd end total share paid due',
+  donor:'name contact period count total paid due donated',
   donation:'name start recipient program cycle status paid'
 }
 const paymentOptions=['Paid','Partial','Unpaid']
-const periodOptions=['Active','Ended','Upcoming']
 const prettyDate=new Intl.DateTimeFormat('en-CA',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'})
 const date=value=>value?prettyDate.format(new Date(value+'T00:00:00Z')):'—'
 const dateRange=range=>date(range.start)+' – '+date(range.end)
@@ -261,6 +260,7 @@ function heading(type,key){
   if(type==='donation'&&key==='paid')return 'Amount'
   if(type==='donation'&&key==='status')return 'Donation type'
   if(type==='donor'&&key==='period')return 'Sponsorship'
+  if(agreementView(type)&&key==='period')return 'Cycle'
   if(agreementView(type)&&key==='status')return 'Payment'
   if(key==='contractEnd')return 'Contract'
   if(type==='beneficiary'&&key==='end')return 'Contract'
@@ -273,9 +273,10 @@ function columnsFor(type,program){
   return columns.filter(key=>key!=='program'||!program||type==='donation').map(key=>key==='age'&&program==='family'?'household':key)
 }
 function columnLabel(type,key){
-  return key==='end'&&agreementView(type)?'Sponsorship period':heading(type,key)
+  return key==='end'&&agreementView(type)?'Cycle':heading(type,key)
 }
 function sortDetails(type,key,program){
+  if(key==='due')return [agreementView(type)?'status':'payment']
   if(type==='donor'&&key==='contact')return ['email','phone']
   if(type==='donation')return key==='name'?['reference']:key==='status'?['campaign']:[]
   if(type==='report'&&key==='primary')return ['role']
@@ -298,7 +299,7 @@ function changeSort(s,key,action){
 function sortControls(key,title,order,update,help){
   const rank=order.findIndex(([field])=>field===key)
   const direction=rank<0?0:order[rank][1]
-  const field=title==='Sponsorship period'?'sponsorship end':title==='Contract'?'contract end':title
+  const field=title==='Cycle'?'sponsorship end':title==='Contract'?'contract end':title
   const label=direction?field+', priority '+(rank+1)+', '+(direction===1?'ascending':'descending')+'. Reverse direction':
     'Sort by '+field+'. Shift-click to add to the current order.'
   const main=btn(title,'sort-field',event=>update(key,event.shiftKey?'add':'replace'))
@@ -325,7 +326,8 @@ function sortMenu(title,lines){
   const trigger=iconButton('','next','sort-criterion sort-more',()=>{
     menu.showModal()
     const box=trigger.getBoundingClientRect()
-    const left=Math.min(box.left,document.documentElement.clientWidth-menu.offsetWidth-8)
+    const width=Math.min(document.documentElement.clientWidth,document.body.clientWidth||Infinity)
+    const left=Math.min(box.left,width-menu.offsetWidth-8)
     menu.style.left=Math.max(8,left)+'px'
     menu.style.top=Math.max(8,box.bottom+menu.offsetHeight+12>window.innerHeight?
       box.top-menu.offsetHeight-4:box.bottom+4)+'px'
@@ -343,7 +345,8 @@ export function mountWorkspace(root,org,back){
   const profile=org.role!=='treasurer',payments=org.role!=='staff'
   const format=new Intl.NumberFormat('en-CA',{style:'currency',currency:org.currency})
   const money=minor=>format.format(minor/100)
-  let today=localDay(),cycles=[]
+  let today=localDay(),cycles=[],ranges=[]
+  const cycleName=r=>cycleLabel(r.start,r.end,data.org_cycles,today,ranges)
   let actionObserver
   const state=Object.fromEntries(Object.keys(views).map(k=>[k,initial(k)]))
   const nav=el('nav','record-nav'), toolbar=el('section','record-tools'), results=el('section','record-table')
@@ -433,7 +436,8 @@ export function mountWorkspace(root,org,back){
       data=fresh
       for(const id of chosen)if(!data.cities.some(c=>c.id===id&&!c.archived))chosen.delete(id)
       today=localDay()
-      cycles=dateShortcuts(data.org_cycles,today).filter(([key])=>key==='current'||key==='next')
+      ranges=dateShortcuts(data.org_cycles,today)
+      cycles=ranges.filter(([key])=>key==='current'||key==='next')
       for(const filters of [state.beneficiary,state.sponsorship,state.report])for(const key of ['current','next']){
         if(cycles.some(([value])=>value===key))continue
         filters.contract=selection(choicesOf(filters.contract).filter(value=>value!==key))
@@ -548,11 +552,11 @@ export function mountWorkspace(root,org,back){
     actions.replaceChildren(refresh,iconButton('Export CSV','download','ws-export',exportView))
     const reset=iconButton('','clear','clear-filters',()=>{
       const sort=s.sort.filter(([key])=>key!=='household')
-      go(type,{limit:s.limit,sort:sort.length?sort:initial(type).sort,expanded:s.expanded})
+      go(type,{limit:s.limit,sort:sort.length?sort:initial(type).sort})
     })
     reset.title='Clear all filters and search'
     reset.setAttribute('aria-label',reset.title)
-    const active=()=>Object.keys(s).filter(k=>!['sort','page','limit','expanded'].includes(k)&&s[k]).length
+    const active=()=>Object.keys(s).filter(k=>!['sort','page','limit'].includes(k)&&s[k]).length
     const searchBox=el('div','ws-search',symbol('search'))
     const search=el('input','record-search')
     search.type='search'
@@ -563,25 +567,19 @@ export function mountWorkspace(root,org,back){
     searchBox.append(search)
     const query=el('div','ws-query',searchBox)
     const row=el('div','ws-tool-row',query,controls)
-    const datesRow=el('div','filter-row register-filters dates-filter')
+    const datesRow=el('div','dates-filter')
     datesRow.id='additional-record-filters'
-    const showFilters=btn('More filters','filter-trigger',()=>{
-      s.expanded=!s.expanded
-      syncExpansion()
-    })
-    showFilters.setAttribute('aria-controls',datesRow.id)
-    function syncExpansion(){
-      datesRow.hidden=!s.expanded
-      showFilters.setAttribute('aria-expanded',String(!!s.expanded))
-      showFilters.title=s.expanded?'Hide additional filters':'Show additional filters'
-    }
+    const showFilters=btn('More filters','filter-trigger')
+    datesRow.setAttribute('role','group')
+    datesRow.setAttribute('aria-label','Additional filters')
+    showFilters.title='More filters'
     const advancedBadge=el('span','filter-badge')
     const advancedSlot=el('span','filter-slot',symbol('filter'),advancedBadge)
     advancedSlot.setAttribute('aria-hidden','true')
     showFilters.prepend(advancedSlot)
     const extraKeys=['city_id','manager_id','local_organization_id','manager','donor_id','beneficiary_id']
     if(type!=='donation'&&type!=='donor')extraKeys.push('note')
-    const advancedCount=()=>Number(!!(s.from||s.to))+extraKeys.reduce((total,key)=>total+choicesOf(s[key]).length,0)
+    const advancedCount=()=>Number((type==='donation'||type==='beneficiary')&&!!(s.from||s.to))+extraKeys.reduce((total,key)=>total+choicesOf(s[key]).length,0)
     function updateButtons(){
       reset.disabled=!active()
       const n=advancedCount()
@@ -664,11 +662,56 @@ export function mountWorkspace(root,org,back){
       const options=[...campaigns].map(([id,name])=>[id,frequencies.get(name)>1?name+' · '+id.slice(0,8):name])
       filter('campaign_id','All campaigns',options.sort((a,b)=>a[1].localeCompare(b[1])))
     }
-    if(agreementView(type)||type==='donation'){
-      const periods=periodOptions.map(x=>[x,x])
-      if(type==='donation')periods.push(['unlinked','No sponsorship'])
-      filter('period','All sponsorship periods',periods)
+    function dateFilter(linked=false){
+      const cycle=linked||agreementView(type)||type==='review'
+      const key=cycle?'cycle':'dates'
+      const title=cycle?'All cycles':type==='donation'?'Received dates':'Contract dates'
+      const a=linked?'cycleFrom':'from',b=linked?'cycleTo':'to'
+      const from=el('input'),to=el('input')
+      from.type=to.type='date'
+      from.value=s[a]||''
+      to.value=s[b]||''
+      from.setAttribute('aria-label','From date')
+      to.setAttribute('aria-label','To date')
+      const inputs=el('div','custom-range',el('label','','From',from),el('label','','To',to))
+      const shortcuts=new Map(ranges.map(([id,label,range])=>[id,{label,...range}]))
+      const options=['last','current','next','nextTwo','later','year','previous']
+        .filter(id=>shortcuts.has(id)).map(id=>[id,shortcuts.get(id).label])
+      if(linked)options.push(['unlinked','No sponsorship'])
+      options.push(['custom','Custom dates'])
+      const dates=id=>shortcuts.has(id)?dateRange(shortcuts.get(id)):''
+      const description=id=>id==='custom'?'Custom dates · '+dateRange({start:s[a],end:s[b]}):
+        shortcuts.has(id)?shortcuts.get(id).label+' · '+dates(id):''
+      function setRange(start,end,unlinked=false){
+        s[a]=from.value=start
+        s[b]=to.value=end
+        if(linked)s.unlinked=unlinked
+        s.page=0
+        updateButtons()
+        draw()
+      }
+      from.onchange=to.onchange=()=>setRange(from.value,to.value)
+      const picker=multiFilter(key,title,options,value=>{
+        const range=shortcuts.get(value)
+        setRange(range?.start||'',range?.end||'',value==='unlinked')
+      },{single:true,all:cycle?title:'Any dates',custom:{inputs,first:from,dates,description}})
+      counters.set(key,(cache,matched)=>{
+        const current=ranges.find(([,,range])=>range.start===s[a]&&range.end===s[b])
+        const value=linked&&s.unlinked?'unlinked':current?.[0]||(s[a]||s[b]?'custom':'')
+        const total=(start='',end='',unlinked=false)=>{
+          const state={...s,[a]:start,[b]:end}
+          if(linked)state.unlinked=unlinked
+          return filterRows(index[type],state,cache).length
+        }
+        const totals=new Map(ranges.map(([id,,range])=>[id,total(range.start,range.end)]))
+        totals.set('',total())
+        if(linked)totals.set('unlinked',total('','',true))
+        if(value==='custom'&&matched!=null)totals.set(value,matched)
+        picker.refresh(value,totals,matched)
+      })
+      return picker.field
     }
+    if(agreementView(type)||type==='donation'||type==='review')controls.append(dateFilter(type==='donation'))
     if(type==='report'||type==='review')filter('role','Both roles',[['Primary','Primary'],['Co-sponsor','Co-sponsor']])
     if(showsContract(type)){
       filter('contract','All contracts',contractChoices(cycles))
@@ -679,35 +722,7 @@ export function mountWorkspace(root,org,back){
       open(type,null,single&&type!=='donation'?{program:single}:{})
     }))
     if(!canAdd(type)&&type==='report'&&payments)actions.append(iconButton('Record donation','plus','primary',()=>open('donation')))
-    if(type!=='donor'){
-      const from=el('input'),to=el('input')
-      from.type=to.type='date'
-      from.value=s.from||'';to.value=s.to||''
-      from.setAttribute('aria-label','From date');to.setAttribute('aria-label','To date')
-      from.onchange=()=>update('from',from.value)
-      to.onchange=()=>update('to',to.value)
-      const days=type==='donation'?'Received':type==='beneficiary'?'Contract overlaps':'Sponsorship period overlaps'
-      datesRow.append(el('span','',days),from,el('span','','to'),to)
-      const options=dateShortcuts(data.org_cycles,today)
-      const preset=multiFilter('dates','Date shortcuts',options.map(([key,name])=>[key,name]),value=>{
-        const range=options.find(([key])=>key===value)?.[2]
-        s.from=from.value=range?.start||''
-        s.to=to.value=range?.end||''
-        s.page=0
-        updateButtons()
-        draw()
-      },{single:true,all:'Any dates'})
-      counters.set('dates',(cache,matched)=>{
-        const current=options.find(([,,range])=>range.start===s.from&&range.end===s.to)
-        const value=current?.[0]||(s.from||s.to?'Custom dates':'')
-        const totals=new Map(options.map(([key,,range])=>
-          [key,filterRows(index[type],{...s,from:range.start,to:range.end},cache).length]))
-        totals.set('',filterRows(index[type],{...s,from:'',to:''},cache).length)
-        if(value==='Custom dates')totals.set(value,matched)
-        preset.refresh(value,totals,matched)
-      })
-      datesRow.append(preset.field)
-    }
+    if(type==='beneficiary'||type==='donation')datesRow.append(dateFilter())
     if(type==='beneficiary'){
       for(const [kind,label] of [['city','All cities'],['manager','All managers'],['partner','All local organizations']]){
         const field=directoryKinds[kind].ref
@@ -739,8 +754,17 @@ export function mountWorkspace(root,org,back){
       }),actions.lastElementChild)
     }
     if(datesRow.childElementCount){
-      if(s.expanded===undefined)s.expanded=advancedCount()>0
-      syncExpansion()
+      const panel=attachPanel(showFilters,datesRow,null,()=>datesRow.firstElementChild.firstElementChild)
+      datesRow.onkeydown=event=>{
+        if(event.key==='Escape'){
+          event.preventDefault()
+          event.stopPropagation()
+          panel.close(true)
+        }
+      }
+      datesRow.addEventListener('focusout',event=>{
+        if(event.relatedTarget&&!datesRow.contains(event.relatedTarget)&&event.relatedTarget!==showFilters)panel.close()
+      })
       controls.append(el('div','filter-actions',showFilters,reset))
       toolbar.replaceChildren(row,datesRow)
     }else{
@@ -750,8 +774,8 @@ export function mountWorkspace(root,org,back){
     updateButtons()
   }
   function badRange(){
-    const {from,to}=state[type]
-    return !!(from&&to&&from>to)
+    const {from,to,cycleFrom,cycleTo}=state[type]
+    return !!((from&&to&&from>to)||(cycleFrom&&cycleTo&&cycleFrom>cycleTo))
   }
   function matching(){
     const s=state[type]
@@ -805,7 +829,7 @@ export function mountWorkspace(root,org,back){
       heading(type,key)+(amounts.has(key)?' ('+org.currency+')':''))
     const sheet=rows.map(r=>keys.map(key=>amounts.has(key)?(r[key]/100).toFixed(2):key==='program'?(type==='donation'?r.program:labels[r.program]):
       key==='cycle'?donationCycles(r).map(c=>c.start+' – '+c.end).join(' · '):
-      key==='warning'?ageFlag(r):key==='expiry'?contractLabels[contractBand(r)]:r[key]))
+      key==='period'&&agreementView(type)?cycleName(r):key==='warning'?ageFlag(r):key==='expiry'?contractLabels[contractBand(r)]:r[key]))
     download('BCRA-'+csvName[type]+'-'+today+'.csv',csv([headers,...sheet]))
     tell(count(rows.length)+' matching rows exported. Keep this file private.')
   }
@@ -829,7 +853,7 @@ export function mountWorkspace(root,org,back){
     cycleDates.replaceChildren()
     if(cycleDates.hidden)return
     for(const [key,label,range] of cycles){
-      const matches=choicesOf(s.contract).includes(key)||choicesOf(s.eligibility).some(value=>value.startsWith(key))
+      const matches=(s.from===range.start&&s.to===range.end)||choicesOf(s.contract).includes(key)||choicesOf(s.eligibility).some(value=>value.startsWith(key))
       cycleDates.append(el('span','key-period'+(matches?' selected-period':''),el('strong','',label),dateRange(range)))
     }
     if(!cycles.length)cycleDates.append('No current cycle configured')
@@ -977,7 +1001,7 @@ export function mountWorkspace(root,org,back){
         results.append(menu)
         for(const [field] of s.sort)if(details.includes(field))th.append(option(field))
       }
-      if(['age','household','status','period','payment','cycle','reason','contractEnd'].includes(key)||
+      if(['age','household','status','period','cycle','reason','contractEnd'].includes(key)||
         (key==='end'&&showsContract(type)))th.classList.add('status-heading')
       th.scope='col'
       const [first,dir]=s.sort[0]
@@ -1034,10 +1058,13 @@ export function mountWorkspace(root,org,back){
           cell.className='state-value'
           const cycles=donationCycles(r)
           if(!cycles.length)cell.append(statusLines('No sponsorship'))
-          else for(const cycle of cycles)cell.append(el('div','',statusLines(cycle.period,dateRange(cycle))))
-        }else if(key==='payment'){
-          cell.className='state-value payment-value'
-          cell.append(statusLines(value,paymentBreakdown(r),paymentFlags[value]))
+          else for(const cycle of cycles)cell.append(el('div','',statusLines(cycleName(cycle),dateRange(cycle))))
+        }else if(key==='due'){
+          const payment=agreementView(type)?r.status:r.payment
+          const breakdown=r.paymentCounts&&paymentBreakdown(r)
+          const detail=breakdown?hint.value(payment,'payment-breakdown',['Pledge breakdown',breakdown]):payment
+          cell.className='numeric payment-value'
+          cell.append(statusLines(payment==='No pledges'?'—':money(value),detail,paymentFlags[payment]))
         }else if(key==='household'||(key==='age'&&r.program==='family')){
           const [adults,children]=householdText(r)
           cell.className='household-value'
@@ -1060,7 +1087,7 @@ export function mountWorkspace(root,org,back){
           cell.append(statusLines(title,period,contractFlags[band],contract))
         }else if(key==='end'&&agreementView(type)){
           cell.className='nowrap state-value'
-          cell.append(statusLines(r.period,dateRange(r)))
+          cell.append(statusLines(cycleName(r),dateRange(r)))
         }else if(key==='linked'){
           if(r.linked){
             const link=btn(count(r.linked),'dir-linked',()=>showLinked(type,r.id))
@@ -1087,7 +1114,7 @@ export function mountWorkspace(root,org,back){
           cell.append(statusLines(value,'','amber'))
         }else if(key==='status'||key==='period'){
           cell.className='state-value'
-          let detail='',flag=agreementView(type)?paymentFlags[value]:''
+          let detail='',flag=''
           if(type==='donation'){
             cell.classList.add('donation-kind')
             const parts=[]

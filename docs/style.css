@@ -453,7 +453,7 @@ button:is(.multi-trigger,.filter-trigger)[data-active=true]{
 button:is(.multi-trigger,.filter-trigger)[data-active=true]:hover{background:var(--accent-hover)}
 button:is(.multi-trigger,.filter-trigger)[aria-expanded=true]{outline:2px solid var(--banner-accent);outline-offset:1px;border-color:var(--accent)}
 .multi-count{white-space:pre;font-variant-numeric:tabular-nums;flex:none}
-.multi-menu{
+.multi-menu,.dates-filter{
   position:fixed;inset:auto;z-index:5;display:flex;flex-direction:column;margin:0;padding:5px;
   width:max-content;min-width:min(228px,100% - 16px);max-width:min(360px,100% - 16px);
   border:1px solid var(--border);border-radius:11px;background:var(--paper);color:var(--ink);
@@ -488,8 +488,36 @@ button:is(.multi-trigger,.filter-trigger)[aria-expanded=true]{outline:2px solid 
 .ws-search svg,.ac-search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
 .record-tools .record-search,.ac-search input{width:100%;padding-inline:39px var(--space-md);background:var(--paper);border-color:var(--border);text-overflow:ellipsis}
 .record-search::placeholder,.ac-search input::placeholder{color:var(--muted)}
-.dates-filter{margin-top:13px;color:var(--muted);font-size:.82rem}
-.dates-filter input{width:145px}
+.filter-actions::before{
+  content:"";height:20px;width:1px;background:var(--strong-border);margin-inline:5px;flex:none
+}
+.register-filters>.clear-filters{margin-inline-start:5px}
+.dates-filter{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;
+  width:min(356px,100% - 16px);padding:14px;z-index:4
+}
+.dates-filter .multi-filter,.dates-filter .multi-trigger{width:100%;min-width:0}
+.dates-filter .multi-trigger{justify-content:space-between}
+.dates-filter .multi-filter:last-child:nth-child(odd){grid-column:1/-1}
+.cycle-picker{width:min(348px,100% - 16px)}
+.cycle-picker .multi-label{display:grid;gap:1px}
+.option-dates{font-size:var(--secondary-size);color:var(--muted);font-variant-numeric:tabular-nums}
+.custom-range{
+  flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;
+  padding:10px 5px 6px;border-top:1px solid var(--line)
+}
+.custom-range label{
+  display:grid;margin:0;gap:4px;text-transform:uppercase;color:var(--muted);
+  font:var(--action-weight) var(--action-size)/1.4 var(--font-ui);letter-spacing:var(--action-spacing)
+}
+.record-tools .custom-range input[type=date]{
+  min-width:0;width:100%;height:var(--control-height);padding-inline:6px;letter-spacing:normal;font-size:.8rem
+}
+@media(max-width:370px){
+  .dates-filter{padding:10px;gap:6px}
+  .dates-filter .multi-trigger{font-size:10px;letter-spacing:.02em}
+}
+
 .ws-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;padding:0}
 .key-periods{display:flex;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:.77rem;line-height:1.4;font-variant-numeric:tabular-nums;gap:7px 24px;margin-left:auto}
 .key-period{display:grid;gap:2px}
@@ -622,14 +650,19 @@ dialog.record-note{padding:0;width:min(94vw,560px)}
   width:var(--stripe-width);border-radius:3px;background:var(--stripe,transparent);pointer-events:none
 }
 .records-grid th.status-heading .sort-controls{padding-left:11px}
-.records-grid td:is(.age-value,.expiry-value,.household-value,.state-value,.contact-value){padding-block:7px;line-height:1.35}
+.records-grid td:is(.age-value,.expiry-value,.household-value,.state-value,.contact-value,.payment-value){padding-block:7px;line-height:1.35}
 .records-grid td.contact-value{min-width:150px}
-.records-grid :is(.payment-value,.donation-kind) .row-status small{white-space:normal;overflow-wrap:break-word;max-width:22ch}
+.records-grid .donation-kind .row-status small{white-space:normal;overflow-wrap:break-word;max-width:22ch}
 .records-grid .state-value>div+div{margin-top:var(--space-sm)}
 .records-grid .row-status small{margin:2px 0 0;font-size:var(--secondary-size);line-height:1.35;color:var(--muted);font-weight:480}
 .records-grid button.register-value:is(:hover,:focus-visible) .status-label{text-decoration:underline;text-underline-offset:3px}
 .records-grid button.register-value{min-height:26px}
-.records-grid .numeric .row-status{min-width:96px}
+.records-grid .payment-value .row-status button.payment-breakdown{
+  min-height:0;line-height:inherit;font-weight:inherit;text-decoration:underline dotted;text-underline-offset:3px
+}
+@media(min-width:741px){
+  .record-table .records-grid .payment-value .row-status{white-space:nowrap;min-width:86px}
+}
 /* The first header row defines the register's proportions. The browser
    distributes surplus width to these columns without measuring filtered
    rows, totals or the active sort. Age and household share one slot. */
@@ -637,7 +670,11 @@ dialog.record-note{padding:0;width:min(94vw,560px)}
 .record-table th[data-column]{width:120px}
 .record-table th.numeric{width:110px}
 .record-table th[data-column="name"]{width:145px}
-.record-table th[data-column="payment"]{width:118px}
+.record-table th[data-column="due"]{width:146px}
+.record-table :is([data-register="beneficiary"],[data-register="donor"]) th[data-column="due"]{width:162px}
+@media(pointer:coarse){
+  .record-table .agreement-list th[data-column="due"]{width:190px}
+}
 .record-table th[data-column="contact"]{width:170px}
 .record-table th[data-column="count"]{width:80px}
 .record-table th[data-column="donated"]{width:116px}
@@ -646,7 +683,6 @@ dialog.record-note{padding:0;width:min(94vw,560px)}
 .record-table [data-register="beneficiary"] th[data-column="end"]{width:112px}
 .record-table [data-register="beneficiary"] th[data-column="status"]{width:134px}
 .record-table [data-register="sponsorship"] th[data-column="secondary"]{width:108px}
-.record-table :is([data-register="sponsorship"],[data-register="report"]) th[data-column="status"]{width:96px}
 .record-table [data-register="report"] th[data-column="primary"]{width:135px}
 .record-table [data-register="donation"] :is(th[data-column="name"],th[data-column="recipient"]){width:158px}
 .record-table [data-register="donation"] th[data-column="start"]{width:136px}
@@ -668,7 +704,6 @@ dialog.record-note{padding:0;width:min(94vw,560px)}
 .record-table .records-grid .sort-field{display:block;min-width:0;white-space:normal;overflow-wrap:normal;line-height:1.25}
 .record-table .records-grid .sort-priority{display:inline-block;margin-inline-start:3px;white-space:nowrap}
 .record-table .records-grid th.numeric .sort-field{text-align:right}
-.record-table :is([data-register="sponsorship"],[data-register="report"]) th.status-heading:last-child{padding-inline:4px 6px}
 @container register (min-width:1350px){
   .record-table th[data-column="name"]{width:170px}
   .record-table th:is([data-column="age"],[data-column="household"]){width:134px}
@@ -934,7 +969,7 @@ dialog.city-modal{width:min(94vw,560px);max-width:100vw;max-height:96dvh;overflo
   .record-tools,.record-pager,.selected-bar{padding:var(--space-md)}
   .records-grid{font-size:.83rem}
   .records-grid td,.records-grid th{padding-inline:var(--space-sm)}
-  .dates-filter input{width:135px}
+  .filter-actions::before{display:none}
   .city-head{margin-block:-6px 5px}
   .city-head .ws-buttons,.city-head .selected-bar{flex:1 0 100%}
   .selected-bar{padding:0;gap:6px;font-size:.78rem}
@@ -1139,8 +1174,6 @@ button.rf-row:hover:enabled{background:var(--soft)}
 .rf-row-label strong{font-weight:600}
 .rf-row-label small{font-size:.81rem;font-weight:400;line-height:1.45;color:var(--muted)}
 .rf-row-value{font-weight:600;color:var(--ink);overflow-wrap:anywhere;max-width:42%;text-align:right}
-.rf-payment{display:grid;justify-items:end;gap:3px}
-.rf-sheet .rf-state{display:block;text-align:left;font-weight:560;font-size:.82rem;color:var(--ink)}
 .rf-row svg{width:16px;height:16px;color:var(--muted)}
 button.rf-more{margin-top:var(--space-md)}
 .rf-pair{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -1582,11 +1615,13 @@ button.rf-note-toggle:hover:enabled{background:none;text-decoration:underline;te
 }
 .rf-profile .rf-financial .rf-coverage time{white-space:nowrap}
 .rf-profile .rf-financial .rf-contact.rf-contribution{
-  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;
   border-top:1px solid var(--line);padding-top:10px;margin-top:var(--space-md)
 }
-.rf-profile .rf-contribution .rf-state{font:inherit}
-.rf-profile .rf-contribution .rf-paid{padding-left:0}
+.rf-profile .rf-contribution dt{justify-content:flex-end}
+.rf-profile .rf-contribution dd{text-align:right;font-variant-numeric:tabular-nums}
+.rf-profile .rf-contribution .rf-balance{font:inherit;font-variant-numeric:tabular-nums}
+.rf-profile .rf-balance small{display:block;font-size:.92em;color:var(--muted)}
 .rf-profile .rf-financial .rf-linked-note{
   margin:var(--space-xs) var(--rf-indent) 0;font-size:12px;color:var(--ink);overflow-wrap:anywhere
 }
@@ -1615,9 +1650,6 @@ button.rf-note-toggle:hover:enabled{background:none;text-decoration:underline;te
   .rf-profile .rf-receipt{column-gap:6px;grid-template-columns:7em minmax(0,1fr) minmax(5em,auto) 16px}
   .rf-profile button.rf-receipt{min-height:42px}
   .rf-profile .rf-receipt>:nth-child(3){max-width:28vw}
-}
-@media(max-width:430px){
-  .rf-profile .rf-financial .rf-contact.rf-contribution{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--space-lg)}
 }
 @media(max-width:360px){
   .rf-profile .rf-receipt-header{display:none}
