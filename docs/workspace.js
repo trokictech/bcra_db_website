@@ -529,6 +529,7 @@ export function mountWorkspace(root,org,back){
     .map(r=>[r.id,r.name+(r.archived?' (archived)':'')])
   function renderTools(){
     const s=state[type],counters=new Map()
+    toolbar.setAttribute('data-register',type)
     let ageField
     function update(key,val){
       s.page=0
@@ -554,8 +555,8 @@ export function mountWorkspace(root,org,back){
     search.value=s.q
     search.oninput=()=>update('q',search.value)
     searchBox.append(search)
-    const row=el('div','ws-tool-row',searchBox,controls)
-    controls.append(reset)
+    const query=el('div','ws-query',searchBox,el('div','reset-slot',reset))
+    const row=el('div','ws-tool-row',query,controls)
     const showFilters=iconButton('Filters','filter','filter-trigger',()=>{s.expanded=!s.expanded;renderTools()})
     function updateButtons(){
       reset.hidden=!active()
@@ -838,6 +839,10 @@ export function mountWorkspace(root,org,back){
   }
   function draw(restore){
     hint.hide()
+    /* Keep a scrolled column in view when filters or pagination rebuild this table. */
+    const previous=results.querySelector?.('table[data-register="'+type+'"]')
+    const left=restore?.left??previous?.parentElement.scrollLeft??0
+    const headerLeft=restore?.headerLeft??previous?.tHead.scrollLeft??0
     if(!refresh.disabled)tell()
     actionObserver?.disconnect()
     const s=state[type]
@@ -905,6 +910,14 @@ export function mountWorkspace(root,org,back){
       return
     }
     const wrap=el('div','grid-scroll'),grid=el('table','records-grid'),tr=el('tr')
+    grid.setAttribute('data-register',type)
+    /* Reserve space for the full register even when a filter makes the total smaller. */
+    if(cols.some(key=>amounts.has(key))){
+      const maximum=type==='review'?sum(index.review,'total'):type==='donation'?index.totals.gifts:
+        type==='donor'?Math.max(index.totals.pledged,index.totals.gifts):index.totals.pledged
+      const length=money(maximum).length
+      if(length>11)grid.setAttribute('data-amount-width',length>15?'extra':'wide')
+    }
     if(!directoryKinds[type])grid.classList.add('register-list')
     if(agreementView(type)||type==='beneficiary'||type==='donor')grid.classList.add('agreement-list')
     function checkOverlap(){
@@ -928,6 +941,7 @@ export function mountWorkspace(root,org,back){
       const help=columnHelp[type]?.[key]
       const controls=sortControls(key,title,s.sort,update,help&&hint.column(title,help))
       const th=el('th',amounts.has(key)||key==='count'?'numeric':'',controls)
+      th.setAttribute('data-column',key)
       if(restore?.key===key)focus=controls.firstElementChild
       if(details.length){
         const option=field=>sortControls(field,heading(type,field),s.sort,update)
@@ -1087,11 +1101,9 @@ export function mountWorkspace(root,org,back){
     if(footer)grid.append(footer)
     wrap.append(grid)
     results.append(wrap)
-    if(restore){
-      wrap.scrollLeft=restore.left
-      header.scrollLeft=restore.headerLeft
-      focus?.focus({preventScroll:true})
-    }
+    wrap.scrollLeft=left
+    header.scrollLeft=headerLeft
+    focus?.focus({preventScroll:true})
     if(showActions&&typeof ResizeObserver!=='undefined'){
       actionObserver=new ResizeObserver(checkOverlap)
       actionObserver.observe(wrap)

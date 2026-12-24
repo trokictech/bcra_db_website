@@ -349,6 +349,7 @@ dd{font-weight:600;overflow-wrap:anywhere;margin-left:0;text-align:right}
 /* 4. Workspace and registers */
 #app :is(h1,h2),#modal h2,#confirm-modal h2{font-family:inherit;font-weight:730;letter-spacing:-.035em}
 #app{min-height:100vh}
+html:has(#app.inside-org){scrollbar-gutter:stable}
 #app.inside-org{background:var(--paper)}
 #settings{width:var(--control-height);padding:0}
 .setting-list{margin-top:22px;display:grid;gap:9px}
@@ -407,12 +408,23 @@ dd{font-weight:600;overflow-wrap:anywhere;margin-left:0;text-align:right}
 :is(.metric,.rf-metrics) strong{color:var(--figure,inherit);font-variant-numeric:tabular-nums}
 .data-panel{min-width:0;background:var(--paper);border:1px solid var(--border);border-radius:var(--radius-panel);overflow:hidden}
 .record-tools{padding:14px var(--space-xl)}
-/* Keep the search field on the left and wrap the filters as one group.
-   Reset appears before the dropdowns, preserving the rightmost action. */
+/* Size controls from the workspace, independently of the label, count or
+   checked options. Leave the full selection in the tooltip and menu. */
 .register-filters{justify-content:flex-end;min-width:0}
-.ws-tool-row>.register-filters{max-width:100%;margin-inline-start:auto}
+.ws-query{display:flex;align-items:center;justify-content:space-between;gap:var(--space-sm);flex:1 1 300px;min-width:0;position:relative}
+.ws-tool-row>.register-filters{max-width:100%;margin-inline-start:auto;flex:none}
+.ws-query .reset-slot{width:96px;flex:none}
+.reset-slot .clear-filters{width:100%;padding-inline:0}
+.register-filters .filter-trigger{width:110px;flex:none;padding-inline:6px;white-space:nowrap}
+.register-filters .multi-filter{width:clamp(154px,11cqi,165px);flex:none}
+.register-filters :is([data-filter="note"],[data-filter="role"]){width:146px}
+.register-filters :is([data-filter="eligibility"],[data-filter="household"]){width:clamp(166px,calc(30cqi - 200px),250px)}
+.register-filters :is([data-filter="campaign_id"],[data-filter="donor_id"],[data-filter="beneficiary_id"],[data-filter="manager"],[data-filter="manager_id"]){width:clamp(175px,13cqi,216px)}
+.register-filters [data-filter="local_organization_id"]{width:230px}
+.record-tools:is([data-register="donor"],[data-register="beneficiary"]) .register-filters :is([data-filter="period"],[data-filter="status"]){width:clamp(184px,13cqi,200px)}
+.record-tools:is([data-register="sponsorship"],[data-register="report"],[data-register="donation"]) .register-filters [data-filter="period"]{width:clamp(218px,16cqi,232px)}
 .record-tools select,.renew-controls select{max-width:min(245px,100%);padding-inline:10px 5px;color:var(--ink);font-weight:550}
-.record-tools .register-filters select{field-sizing:content;max-width:min(265px,100%);text-overflow:ellipsis}
+.record-tools .register-filters select{width:192px;max-width:100%;text-overflow:ellipsis}
 .register-filters select:has(option:checked:not([value=""])){border-color:var(--accent);background-color:var(--mint);color:var(--green)}
 .multi-filter{min-width:0;max-width:min(265px,100%)}
 .multi-filter .multi-trigger{
@@ -482,6 +494,7 @@ dd{font-weight:600;overflow-wrap:anywhere;margin-left:0;text-align:right}
 .export-review h2{font-size:var(--title-size)}
 .export-review p{margin-top:var(--space-md);font-size:.9rem;color:var(--ink)}
 .grid-scroll{overflow:auto;max-height:70vh;scrollbar-color:color-mix(in srgb,var(--muted) 62%,var(--paper)) var(--soft);scrollbar-width:thin}
+.record-table>.grid-scroll{scrollbar-gutter:stable}
 .grid-scroll:focus-visible{outline-offset:-3px}
 .records-grid{border-collapse:separate;border-spacing:0;width:100%;font-size:var(--table-size);text-align:left;line-height:1.42;font-variant-numeric:tabular-nums}
 .records-grid th,.records-grid td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle;max-width:270px;overflow-wrap:anywhere}
@@ -610,6 +623,53 @@ dialog.record-note{padding:0;width:min(94vw,560px)}
 .records-grid button.register-value:is(:hover,:focus-visible) .status-label{text-decoration:underline;text-underline-offset:3px}
 .records-grid button.register-value{min-height:26px}
 .records-grid .numeric .row-status{min-width:96px}
+/* The first header row defines the register's proportions. The browser
+   distributes surplus width to these columns without measuring filtered
+   rows, totals or the active sort. Age and household share one slot. */
+.record-table .records-grid{table-layout:fixed}
+.record-table th[data-column]{width:120px}
+.record-table th.numeric{width:110px}
+.record-table th[data-column="name"]{width:145px}
+.record-table th[data-column="payment"]{width:118px}
+.record-table th[data-column="contact"]{width:170px}
+.record-table th[data-column="count"]{width:80px}
+.record-table th[data-column="donated"]{width:116px}
+.record-table th[data-column="contractEnd"]{width:110px}
+.record-table th[data-column="end"]{width:130px}
+.record-table [data-register="beneficiary"] th[data-column="end"]{width:112px}
+.record-table [data-register="beneficiary"] th[data-column="status"]{width:134px}
+.record-table [data-register="sponsorship"] th[data-column="secondary"]{width:108px}
+.record-table :is([data-register="sponsorship"],[data-register="report"]) th[data-column="status"]{width:96px}
+.record-table [data-register="report"] th[data-column="primary"]{width:135px}
+.record-table [data-register="donation"] :is(th[data-column="name"],th[data-column="recipient"]){width:158px}
+.record-table [data-register="donation"] th[data-column="start"]{width:136px}
+.record-table [data-register="donation"] th[data-column="cycle"]{width:190px}
+.record-table [data-register="donation"] th[data-column="status"]{width:206px}
+.record-table [data-register="donation"] th.numeric{width:134px}
+.record-table [data-amount-width="wide"] th.numeric:not([data-column="count"]){width:150px}
+.record-table [data-amount-width="extra"] th.numeric:not([data-column="count"]){width:208px}
+.record-table [data-register="review"] th[data-column="primary"]{width:150px}
+.record-table th[data-column="reason"]{width:220px}
+.record-table th[data-column="places"]{width:201px}
+.record-table th[data-column="email"]{width:215px}
+.record-table th[data-column="linked"]{width:139px}
+.record-table th[data-column="organization"]{width:190px}
+.record-table :is([data-register="partner"],[data-register="manager"],[data-register="city"]) th[data-column="name"]{width:199px}
+.record-table .records-grid .with-note,.record-table .records-grid .record-link{min-width:0;max-width:100%}
+.record-table .records-grid .row-status{white-space:normal;max-width:100%;overflow-wrap:break-word}
+.record-table .records-grid .sort-controls{min-height:2.5em}
+.record-table .records-grid .sort-field{display:block;min-width:0;white-space:normal;overflow-wrap:normal;line-height:1.25}
+.record-table .records-grid .sort-priority{display:inline-block;margin-inline-start:3px;white-space:nowrap}
+.record-table .records-grid th.numeric .sort-field{text-align:right}
+.record-table :is([data-register="sponsorship"],[data-register="report"]) th.status-heading:last-child{padding-inline:4px 6px}
+@container register (min-width:1350px){
+  .record-table th[data-column="name"]{width:170px}
+  .record-table th:is([data-column="age"],[data-column="household"]){width:134px}
+  .record-table th[data-column="end"],
+  .record-table [data-register="beneficiary"] th[data-column="status"]{width:169px}
+  .record-table th[data-column="primary"]{width:145px}
+  .record-table th[data-column="secondary"]{width:136px}
+}
 @container register (max-width:1450px){
   .register-list :is(th,td):not(:first-child,:last-child){padding-inline:6px}
   .agreement-list :is(th,td).person-value{min-width:142px}
@@ -760,6 +820,8 @@ dialog.city-modal{width:min(94vw,560px);max-width:100vw;max-height:96dvh;overflo
   .records-grid :is(th,td).cell-action{padding-inline:6px;--size:36px;width:88px;min-width:88px}
 }
 @media(max-width:780px){
+  .ws-query{flex-basis:100%}
+  .ws-tool-row>.register-filters{width:100%}
   .key-periods{gap:7px 18px;font-size:.74rem}
   .key-period{display:grid;gap:2px}
   .record-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
@@ -767,7 +829,7 @@ dialog.city-modal{width:min(94vw,560px);max-width:100vw;max-height:96dvh;overflo
   .filter-row{gap:var(--space-sm)}
   .record-tools,.record-pager,.selected-bar{padding:14px}
   .record-pager select{margin:0}
-  .record-tools .ws-search{flex:1 0 100%;max-width:100%}
+  .record-tools .ws-search{max-width:100%}
   .record-tools select{max-width:100%}
   .grid-scroll{max-height:66dvh}
   .ws-title{gap:10px}
@@ -781,6 +843,9 @@ dialog.city-modal{width:min(94vw,560px);max-width:100vw;max-height:96dvh;overflo
 /* On a phone pair the fields under each name, keeping the same actions
    and the same date details without a sideways scroll to see exceptions. */
 @media(max-width:740px){
+  .record-table .register-list th[data-column]{width:auto}
+  .record-table .register-list .sort-field{white-space:nowrap}
+  .record-table>.grid-scroll:has(.register-list){scrollbar-gutter:auto}
   .register-list,.register-list tbody{display:block}
   .register-list thead{
     display:block;position:sticky;top:0;z-index:2;overflow-x:auto;scrollbar-width:thin;
@@ -828,6 +893,8 @@ dialog.city-modal{width:min(94vw,560px);max-width:100vw;max-height:96dvh;overflo
   .register-list tbody tr td .with-note .note-peek{width:32px;height:32px}
 }
 @media(max-width:560px){
+  .ws-query .reset-slot{position:absolute;right:0;top:0}
+  .ws-query:has(.clear-filters:not([hidden])) .record-search{padding-right:100px}
   .inside-org .bar{padding-bottom:46px}
   .inside-org .frame{width:94%}
   .inside-org .account{gap:7px}
@@ -859,8 +926,6 @@ dialog.city-modal{width:min(94vw,560px);max-width:100vw;max-height:96dvh;overflo
   .data-panel{border-radius:13px}
   .record-tools,.record-pager,.selected-bar{padding:var(--space-md)}
   .record-tools .register-filters :is(select,.multi-filter){max-width:100%;flex:1 1 145px;min-width:0}
-  .record-tools .register-filters .multi-filter:has(.multi-trigger[data-active=true]){flex-basis:auto}
-  .record-tools .register-filters select:has(option:checked:not([value=""])){flex-basis:auto}
   .records-grid{font-size:.83rem}
   .records-grid td,.records-grid th{padding-inline:var(--space-sm)}
   .dates-filter input{width:135px}
@@ -914,6 +979,17 @@ dialog.cycle-dialog{
 .cycle-dialog :is(select,input:not([type=checkbox])){width:auto;height:var(--control-height);min-width:0;font-size:var(--filter-size);padding:0 10px}
 .cycle-bar input[type=search]{flex:1 1 160px;max-width:240px}
 .cycle-dialog .grid-scroll{min-height:105px;max-height:55dvh;overflow:auto;overscroll-behavior:contain;border-top:1px solid var(--border)}
+@media(min-width:721px){
+  .cycle-bar .multi-filter{width:184px}
+  .cycle-dialog .grid-scroll{scrollbar-gutter:stable}
+  .cycle-dialog .records-grid{table-layout:fixed;min-width:790px;--check-column:54px}
+  .cycle-dialog .records-grid .cycle-choose{width:var(--check-column)}
+  .cycle-dialog th:nth-last-child(4){width:100px}
+  .cycle-dialog th:nth-last-child(3){width:24%}
+  .cycle-dialog th.numeric{width:135px}
+  .cycle-dialog th:last-child{width:26%}
+  .cycle-dialog .records-grid :is(th:not(.cycle-choose),td.cycle-person):first-child{padding-left:calc(var(--check-column) + 10px)}
+}
 .cycle-dialog .records-grid :is(th,td):first-child{padding-left:var(--cycle-pad)}
 .cycle-dialog .records-grid :is(th,td):last-child{padding-right:var(--cycle-pad)}
 .cycle-dialog .cycle-choose{width:46px;padding-right:6px}
