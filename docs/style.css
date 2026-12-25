@@ -218,7 +218,10 @@ header{background:var(--header);color:var(--header-ink)}
 .bar,.row{justify-content:space-between}
 .bar{padding-block:19px}
 .bar .brand{font-size:1.1rem}
-.bar .brand span{font-size:.96rem;font-weight:450;letter-spacing:0;padding-left:15px;border-left:1px solid var(--header-border)}
+.bar .brand span{
+  font-size:.8125rem;font-weight:600;letter-spacing:.09em;text-transform:uppercase;white-space:nowrap;
+  color:color-mix(in srgb,var(--header-ink) 88%,var(--header));padding-left:15px;border-left:1px solid var(--header-border)
+}
 #identity{display:grid;font-size:.86rem;text-align:right}
 #identity small{color:var(--gold);font-size:.76rem}
 #exit,#settings{color:var(--header-ink);background:transparent;border-color:var(--header-border)}
@@ -383,7 +386,6 @@ html:has(#app.inside-org){scrollbar-gutter:stable}
 .inside-org .bar{padding-block:13px}
 .inside-org .shell{padding-block:23px 36px}
 .inside-org .bar .brand{font-weight:780;letter-spacing:.065em;gap:11px}
-.inside-org .bar .brand span{font-weight:550}
 .inside-org #identity{font-size:.8rem}
 .inside-org .account{gap:10px}
 .workspace{display:grid;grid-template-columns:clamp(202px,16.5vw,254px) minmax(0,1fr);gap:clamp(22px,2.6vw,52px);align-items:start}
