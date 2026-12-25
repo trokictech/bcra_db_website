@@ -1,7 +1,7 @@
-import {icon} from './icons.js?v=groupedFilters1'
+import {icon} from './icons.js?v=financial1'
 import {openLegacy} from './history.js?v=palette1'
 import {login, logout, call, resume, site, finishInvite, sendInvite} from './connection.js?v=cycles5'
-import {mountWorkspace} from './workspace.js?v=campaigns1'
+import {mountWorkspace} from './workspace.js?v=financial1'
 
 window.mountAppearance(icon)
 const $ = id => document.getElementById(id)
@@ -224,12 +224,12 @@ $('settings').onclick=()=>{
   const item=(label,symbol,run,css='')=>button(label,css,()=>{modal.close();run()},symbol)
   ctx.body.append(el('p','',org.currency+' · '+roles[org.role]),
     el('div','setting-list',item('People and roles','people',()=>showPeople(org)),
-      item('Cities, managers and local organizations','organization',()=>unmount?.showDirectory?.()),
+      item('Cities, managers, local organizations and campaigns','organization',()=>unmount?.showDirectory?.()),
       item('Switch organization','organization',()=>refresh())))
   if(directory.site_owner && org.name==='Bosnian Canadian Relief Association' && org.currency==='CAD')
     ctx.body.lastElementChild.append(item('Import BCRA history','plus',()=>openLegacy(org,()=>{
       showSummary(org)
-      inform('Historical records imported. Review the donation list for legacy settlements.')
+      inform('Historical records imported. Review legacy settlements under Sponsorship payments.')
     })))
   if(directory.site_owner)ctx.body.lastElementChild.append(
     item('New organization','plus',createOrganization),
@@ -336,8 +336,8 @@ function compareRoles(){
     ['Manage contracts, sponsorships and pledges',['staff','admin']],
     ['Manage cities, managers, local organizations and campaigns',['staff','admin']],
     ['Roll over sponsorship cycles',['staff','admin']],
-    ['Record donations',['treasurer','admin']],
-    ['Apply payments to pledges',['treasurer','admin']],
+    ['Record one-time donations',['treasurer','admin']],
+    ['Record sponsorship payments against pledges',['treasurer','admin']],
     ['Manage Staff and Treasurer access',['admin']]
   ]
   function heading(text,scope){

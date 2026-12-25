@@ -747,11 +747,12 @@ dialog.record-note{padding:0;width:min(94vw,560px)}
 .record-table [data-register="beneficiary"] th[data-column="status"]{width:134px}
 .record-table [data-register="sponsorship"] th[data-column="secondary"]{width:108px}
 .record-table [data-register="report"] th[data-column="primary"]{width:135px}
-.record-table [data-register="donation"] :is(th[data-column="name"],th[data-column="recipient"]){width:158px}
-.record-table [data-register="donation"] th[data-column="start"]{width:136px}
-.record-table [data-register="donation"] th[data-column="cycle"]{width:190px}
-.record-table [data-register="donation"] th[data-column="status"]{width:206px}
-.record-table [data-register="donation"] th.numeric{width:134px}
+.record-table :is([data-register="payment"],[data-register="donation"]) :is(th[data-column="name"],th[data-column="recipient"]){width:158px}
+.record-table :is([data-register="payment"],[data-register="donation"]) th[data-column="start"]{width:136px}
+.record-table [data-register="payment"] th[data-column="cycle"]{width:190px}
+.record-table [data-register="payment"] th[data-column="status"]{width:206px}
+.record-table [data-register="donation"] th[data-column="campaign"]{width:188px}
+.record-table :is([data-register="payment"],[data-register="donation"]) th.numeric{width:134px}
 .record-table [data-amount-width="wide"] th.numeric:not([data-column="count"]){width:150px}
 .record-table [data-amount-width="extra"] th.numeric:not([data-column="count"]){width:208px}
 .record-table [data-register="review"] th[data-column="primary"]{width:150px}
@@ -762,7 +763,7 @@ dialog.record-note{padding:0;width:min(94vw,560px)}
 .record-table th[data-column="organization"]{width:190px}
 .record-table :is([data-register="partner"],[data-register="manager"],[data-register="city"]) th[data-column="name"]{width:199px}
 .record-table [data-register="campaign"] th[data-column="name"]{width:220px}
-.record-table [data-register="campaign"] th[data-column="count"]{width:125px}
+.record-table [data-register="campaign"] th:is([data-column="payments"],[data-column="donations"]){width:136px}
 .record-table [data-register="campaign"] th[data-column="start"]{width:130px}
 .record-table [data-register="campaign"] th[data-column="status"]{width:120px}
 .record-table .records-grid .with-note,.record-table .records-grid .record-link{min-width:0;max-width:100%}
@@ -847,6 +848,7 @@ dialog.record-note{padding:0;width:min(94vw,560px)}
 .dir-value{font-variant-numeric:tabular-nums}
 .dir-sheet .dir-counter{font-size:.86rem;font-weight:670;background:var(--mint);color:var(--green);margin-top:18px;padding:10px var(--space-md);border:0;gap:var(--space-md)}
 .dir-sheet .dir-counter:disabled{cursor:default}
+.dir-registers{display:flex;align-items:center;gap:0 12px;flex-wrap:wrap}
 .rf-sheet .dir-manage,.rf-sheet .dir-add{color:var(--green)}
 .rf-sheet .dir-manage{border-color:var(--strong-border)}
 .rf-sheet .dir-add{border:0;padding:6px 0;margin-top:10px}
@@ -912,8 +914,11 @@ dialog.city-modal{width:min(94vw,560px);max-width:100vw;max-height:96dvh;overflo
   .ws-side{position:static;max-height:none;overflow:visible;margin-bottom:var(--space-md)}
   .ws-org,.record-nav{display:flex;align-items:center;gap:var(--space-sm);padding:0}
   .ws-org strong{font-size:var(--filter-size);margin:0}
-  .record-nav{justify-content:space-between;gap:var(--space-xs);flex-wrap:wrap}
-  .record-nav .nav-group{display:none}
+  .record-nav{justify-content:flex-start;gap:0 var(--space-xs);flex-wrap:wrap}
+  .record-nav .nav-group{overflow:hidden;font-size:0;margin:0}
+  .record-nav .nav-group:first-child{display:none}
+  .record-nav .nav-group:nth-of-type(3){flex-basis:100%;height:var(--space-xs)}
+  .record-nav .nav-group:is(:nth-of-type(2),:nth-of-type(4)){flex:0 0 1px;height:18px;margin-inline:var(--space-sm);background:var(--border)}
   .record-nav button{font-size:var(--filter-size);padding:7px 9px;gap:6px}
 }
 @media(max-width:1080px){

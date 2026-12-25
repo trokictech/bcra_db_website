@@ -1,5 +1,5 @@
-import {icon} from './icons.js?v=groupedFilters1'
-import {choicesOf,fold,selection} from './ledger.js?v=campaigns1'
+import {icon} from './icons.js?v=financial1'
+import {choicesOf,fold,selection} from './ledger.js?v=financial1'
 
 let sequence=0
 const counts=new Intl.NumberFormat('en-CA')
@@ -8,7 +8,7 @@ const counts=new Intl.NumberFormat('en-CA')
 const captions={
   'All programs':'Program','All payments':'Payments','All cycles':'Cycle',
   'All contracts':'Contract','All ages':'Age','Age / household':'Age / family','All households':'Household',
-  'All sponsorships':'Sponsorship','All donations':'Donation type','All campaigns':'Campaign',
+  'All sponsorships':'Sponsorship','All payment types':'Payment type','All campaigns':'Campaign',
   'All notes':'Notes','All donors':'Donor','All beneficiaries':'Beneficiary','Both roles':'Role',
   'All statuses':'Paid date','All records':'Status','All cities':'City','All managers':'Manager',
   'All local organizations':'Organization','Contract dates':'Contract dates','Received dates':'Received dates'

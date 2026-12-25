@@ -192,34 +192,54 @@ export function summarize(data,today){
     if(history.length>1)row.otherContracts=history.filter(entry=>entry!==e).map(contractFields)
     return row
   })
-  /* One row per receipt. Keep the campaign, recipient and actual cycle
-     together for each allocation, including direct gifts without a pledge. */
-  const donation=data.donations.map(g=>{
-    const d=donors.get(g.donor_id),splits=allocation(g.id)
+  /* The pledge link is the distinction, even for an individual gift to
+     someone who is already sponsored. Keep the original enrollment so a
+     later promotion never moves a gift into another program. */
+  function financialRow(g,splits,pledged,paid,unassigned){
+    const d=donors.get(g.donor_id)
     const distinct=new Map(),terms=[d?.company,d?.email]
-    let pledged=false
     for(const a of splits.length?splits:[{}]){
       const line=pledgeMap.get(a.pledge_id)
-      if(line){
-        pledged=true
-        terms.push(line.transaction,line.start,line.end)
-      }
+      const entry=enrollments.get(a.enrollment_id)
+      const beneficiary_id=line?.beneficiary_id||a.beneficiary_id||''
+      const recipient=beneficiaries.get(beneficiary_id)
+      if(line)terms.push(line.transaction,line.start,line.end,line.legacy)
+      if(entry)terms.push(entry.legacy_id)
       const campaign_id=a.campaign_id||'unallocated'
-      const key=[campaign_id,line?.beneficiary_id,line?.program,line?.start,line?.end].join('/')
+      const program=line?.program||entry?.program||campaigns.get(campaign_id)?.program||'unlinked'
+      const key=[campaign_id,beneficiary_id,program,line?.start,line?.end].join('/')
       distinct.set(key,{campaign_id,campaign:campaigns.get(campaign_id)?.name||'Unallocated',
-        beneficiary_id:line?.beneficiary_id||'',recipient:line?.name||'',
-        program:line?.program||campaigns.get(campaign_id)?.program||'unlinked',period:line?.period||'unlinked',
+        beneficiary_id,recipient:line?.name||recipient?.display_name||'',
+        program,period:line?.period||'unlinked',
         start:line?.start||'',end:line?.end||''})
     }
     const links=[...distinct.values()]
     return {id:g.id,donor_id:g.donor_id,notes:d?.notes,name:d?.display_name,legacy:d?.legacy_id,qbid:d?.qbid,reference:g.reference,
       links,campaign:unique(links.map(r=>r.campaign)),recipient:unique(links.map(r=>r.recipient)),
       program:unique(links.map(r=>labels[r.program])),cycle:links.map(r=>r.start).filter(Boolean).sort()[0]||'',
-      status:g.import_key?.startsWith('db_old:paid:')?'Legacy settlement':pledged?'Pledge payment':'Direct donation',
-      start:g.received_on,end:g.received_on,paid:+g.amount_minor,unassigned:g.amount_minor-g.allocated_minor,
+      status:!pledged?'Direct donation':g.import_key?.startsWith('db_old:paid:')?'Legacy settlement':'Pledge payment',
+      start:g.received_on,end:g.received_on,paid,unassigned,
       search:unique(terms)}
-  })
-  const totals={gifts:sum(donation,'paid'),pledged:sum(report,'total'),applied:sum(report,'paid'),balance:sum(report,'due')}
+  }
+  const payment=[],donation=[]
+  for(const g of data.donations){
+    const splits=allocation(g.id)
+    const pledged=splits.filter(a=>a.pledge_id)
+    const direct=splits.filter(a=>!a.pledge_id)
+    const unassigned=g.amount_minor-g.allocated_minor
+    /* Older clients could mix payment and gift lines. Only count each
+       portion in its respective register and the donor total once. */
+    if(pledged.length){
+      const amount=direct.length?sum(pledged,'amount_minor'):+g.amount_minor
+      payment.push(financialRow(g,pledged,true,amount,direct.length?0:unassigned))
+    }
+    if(!pledged.length||direct.length){
+      const amount=pledged.length?sum(direct,'amount_minor')+unassigned:+g.amount_minor
+      donation.push(financialRow(g,direct,false,amount,unassigned))
+    }
+  }
+  const totals={gifts:sum(data.donations,'amount_minor'),payments:sum(payment,'paid'),direct:sum(donation,'paid'),
+    pledged:sum(report,'total'),applied:sum(report,'paid'),balance:sum(report,'due')}
   const review=(data.legacy_review||[]).map(item=>{
     const b=beneficiaries.get(item.beneficiary_id),d=donors.get(item.donor_id),e=enrollments.get(item.enrollment_id)
     return {id:item.id,notes:b.notes,primaryNote:d.notes,beneficiary_id:b.id,donor_id:d.id,primary:d.display_name,donor_code:d.legacy_id,legacy:e.legacy_id,
@@ -229,7 +249,7 @@ export function summarize(data,today){
       reason:({coverage:'Unmatched sponsorship period',duplicate:'Repeated sponsor',invalid:'Check source'})[item.reason]||'Check source',
       paid:item.paid_on?+item.amount_minor:0,source_index:item.source_index}
   })
-  return {donor,beneficiary,sponsorship,donation,report,review,totals}
+  return {donor,beneficiary,sponsorship,payment,donation,report,review,totals}
 }
 
 /* A date-window report spreads each commitment across the days of its own

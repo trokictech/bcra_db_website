@@ -1,7 +1,7 @@
-import {icon as symbol} from './icons.js?v=groupedFilters1'
-import {openAssignments,cityTags} from './assignments.js?v=campaigns1'
-import {confirmDiscard,drawerTrail,editSlots,profileNote} from './record-forms.js?v=campaigns1'
-import {labels,localDay,phase} from './ledger.js?v=campaigns1'
+import {icon as symbol} from './icons.js?v=financial1'
+import {openAssignments,cityTags} from './assignments.js?v=financial1'
+import {confirmDiscard,drawerTrail,editSlots,profileNote} from './record-forms.js?v=financial1'
+import {labels,localDay,phase} from './ledger.js?v=financial1'
 
 /* Shared directory data is scoped to the open organization. A manager is
    a field contact. Editing a contact never changes sign-in permissions. */
@@ -12,7 +12,7 @@ const contactKinds={
 }
 /* Campaigns come from the paged records API alongside their allocations. */
 export const directoryKinds={...contactKinds,
-  campaign:{key:'campaigns',title:'Campaign',plural:'Campaigns',ref:'campaign_id',icon:'calendar',columns:'name status start end count donated'}
+  campaign:{key:'campaigns',title:'Campaign',plural:'Campaigns',ref:'campaign_id',icon:'calendar',columns:'name status start end payments donations donated'}
 }
 export const directoryViews=Object.fromEntries(Object.entries(directoryKinds).map(([kind,d])=>
   [kind,[d.plural,'New '+d.title.toLowerCase(),d.columns,'name',1]]))
@@ -31,9 +31,11 @@ export function checkDirectory(snapshot,orgId){
 function campaignUsage(data){
   const usage=new Map()
   for(const a of data.donation_allocations||[]){
-    if(!usage.has(a.campaign_id))usage.set(a.campaign_id,{receipts:new Set(),amount:0})
+    if(!usage.has(a.campaign_id))usage.set(a.campaign_id,{receipts:new Set(),payments:new Set(),donations:new Set(),amount:0})
     const group=usage.get(a.campaign_id)
     group.receipts.add(a.donation_id)
+    const register=a.pledge_id?group.payments:group.donations
+    register.add(a.donation_id)
     group.amount+=Number(a.amount_minor)
   }
   return usage
@@ -43,7 +45,8 @@ export function directoryIndex(data,today=localDay()){
   const usage=campaignUsage(data)
   result.campaign=(data.campaigns||[]).map(({id,name,program,start_on:start,end_on:end})=>{
     const group=usage.get(id)
-    return {id,name,program,start,end,status:phase(start,end,today),count:group?.receipts.size||0,donated:group?.amount||0}
+    return {id,name,program,start,end,status:phase(start,end,today),count:group?.receipts.size||0,
+      payments:group?.payments.size||0,donations:group?.donations.size||0,donated:group?.amount||0}
   })
   const names=kind=>new Map(data[kind].map(row=>[row.id,row.name]))
   const managers=names('managers'),partners=names('partners')
@@ -136,7 +139,7 @@ function campaignError(data,id,values){
   const outside=(first,last)=>start&&first<start?'start_on':end&&last>end?'end_on':null
   for(const row of data.donations)if(receipts.has(row.id)){
     const key=outside(row.received_on,row.received_on)
-    if(key)return [key,'Keep the donation received on '+campaignDateText(row.received_on)+' within the campaign dates.']
+    if(key)return [key,'The campaign dates must include '+campaignDateText(row.received_on)+' because funds were received that day.']
   }
   for(const row of data.sponsorships)if(agreements.has(row.id)){
     const key=outside(row.start_on,row.end_on)
@@ -329,7 +332,7 @@ export function openDirectory(ctx,kind,id=null,options={}){
       }
       const n=directoryImpact(data,kind,item,patch)
       if(n&&impact.hidden){
-        impact.textContent=isCampaign?'The new campaign name will appear on '+n.toLocaleString('en-CA')+' existing '+(n===1?'donation.':'donations.'):
+        impact.textContent=isCampaign?'The new campaign name will appear on '+n.toLocaleString('en-CA')+' existing '+(n===1?'record.':'records.'):
           'This change updates '+n.toLocaleString('en-CA')+' linked '+(n===1?'beneficiary':'beneficiaries')+'. Sponsorships and payments stay unchanged.'
         impact.hidden=false
         submit.textContent='Confirm change'
@@ -365,12 +368,21 @@ export function openDirectory(ctx,kind,id=null,options={}){
   }
   if(id){
     if(editable)top.append(editPencil('Edit '+singular,startEdit))
-    const count=isCampaign?campaignUsage(data).get(id)?.receipts.size||0:people.length
-    const label=isCampaign?(count===1?'donation':'donations'):(count===1?'beneficiary':'beneficiaries')
-    counter=action('View '+count.toLocaleString('en-CA')+' '+label,
-      ()=>leave(()=>ctx.showLinked(kind,id)),'dir-counter')
-    counter.disabled=!count
-    counter.append(symbol('next'))
+    function related(count,label,register){
+      const link=action('View '+count.toLocaleString('en-CA')+' '+label,
+        ()=>leave(()=>register?ctx.showLinked(kind,id,register):ctx.showLinked(kind,id)),'dir-counter')
+      link.disabled=!count
+      link.append(symbol('next'))
+      return link
+    }
+    if(isCampaign){
+      counter=element('div','dir-registers')
+      const group=campaignUsage(data).get(id)
+      const payments=group?.payments.size||0,donations=group?.donations.size||0
+      if(payments)counter.append(related(payments,payments===1?'sponsorship payment':'sponsorship payments','payment'))
+      if(donations)counter.append(related(donations,donations===1?'one-time donation':'one-time donations','donation'))
+      if(!payments&&!donations)counter.append(element('p','rf-note','No payments or one-time donations yet.'))
+    }else counter=related(people.length,people.length===1?'beneficiary':'beneficiaries')
     body.append(counter)
     if(isCity){
       factsBlock('Assignments',destinations)
