@@ -1388,7 +1388,7 @@ function profile(c,s,type,record,defaults){
       if(total(pledges,'allocated_minor')===0)actions.append(edit())
       else body.append(node('p','rf-empty','Recorded payments protect the original sponsorship terms.'))
       actions.append(buttonFor('Renew sponsorship','sponsorship',null,{renew_id:record.id},'primary'))
-    }
+    }else if(!s.linked)actions.append(btn('Done',s.cancelOrClose,'primary'))
   }else if(type==='donation'){
     const allocations=d.donation_allocations.filter(a=>a.donation_id===record.id)
     const unallocated=balance(record)
@@ -1406,9 +1406,7 @@ function profile(c,s,type,record,defaults){
     },'No allocations recorded.')
     entries.className+=' rf-allocations'
     body.append(entries)
-    if(canPay)actions.append(buttonFor('Record donation','donation',null,{donor_id:record.donor_id},'primary'))
   }
-  if(!s.linked&&!actions.childElementCount&&type!=='donor'&&type!=='beneficiary')actions.append(btn('Done',s.cancelOrClose,'primary'))
 }
 
 const versionOf=r=>r?{id:r.id,version:r.version}:{}
