@@ -1,5 +1,5 @@
 import {icon} from './icons.js?v=groupedFilters1'
-import {ageAt,ageLimits,cycleLabel,enrollmentReview,phase,settlement} from './ledger.js?v=groupedFilters1'
+import {ageAt,ageLimits,cycleLabel,enrollmentReview,phase,settlement} from './ledger.js?v=campaigns1'
 
 /* Organization-scoped records. A drawer receives a snapshot and writes only
    through the parent workspace, which owns the active session and refresh. */
@@ -597,7 +597,7 @@ function profileFields(c,s,type,r,review,ageInHeader=false){
     const directory=donor?null:directoryFields(c,r)
     const city=directory?.inputs.city
     const original=city?.value
-    const fields=details.filter(({key})=>!directory?.inputs[key])
+    const fields=details.filter(({key})=>key!=='legacy_id'&&!directory?.inputs[key])
     slots.replace(s.body,section)
     slots.replace(section,sectionTitle(title),focus.rfWrap,dl)
     if(city){
@@ -1491,11 +1491,11 @@ function contactForm(c,s,type,opts){
   }
   s.body.append(identity)
   if(donor){
-    const company=textField('Company','',255), legacy_id=textField('Donor ID','',255), qbid=textField('QuickBooks ID','',255)
-    identity.append(company.rfWrap,pair(legacy_id,qbid))
+    const company=textField('Company','',255), qbid=textField('QuickBooks ID','',255)
+    identity.append(pair(company,qbid))
     contact.append(shared.notes.rfWrap)
     s.body.append(contact)
-    s.bind('Create',()=>({...common(),...fieldsOf({company,legacy_id,qbid})}))
+    s.bind('Create',()=>({...common(),...fieldsOf({company,qbid})}))
     return
   }
   const program=choice('Program',Object.entries(programNames),opts.program||'orphan')
@@ -1572,7 +1572,7 @@ function sponsorshipForm(c,s,r,opts){
   if(existing.length>2)return blocked(s,'This sponsorship has more than two donors and needs review before editing.')
   const enrollment=base?.enrollment_id||opts.enrollment_id||currentContract(contracts,c.today)?.id
   const e=c.contract.get(enrollment)
-  const campaignsFor=program=>c.d.campaigns.filter(v=>v.name.trim().toLowerCase()===program+' sponsorship')
+  const campaignsFor=program=>c.d.campaigns.filter(v=>'program' in v?v.program===program:v.name.trim().toLowerCase()===program+' sponsorship')
   let fixedCampaign,details
   if(linked){
     const beneficiary=c.ward.get(opts.beneficiary_id)
@@ -1708,98 +1708,132 @@ function donationForm(c,s,opts){
   if(!donors.length)return blocked(s,'Add a donor before recording a donation.',c.canEdit?s.buttonFor('Add donor','donor',null,{},'primary'):null)
   const original=c.pledge.get(opts.pledge_id)
   if(opts.pledge_id&&(!original||balance(original)<=0))return blocked(s,'This pledge has no outstanding balance.')
-  const donor=picker('Donor',donors,original?.donor_id||opts.donor_id,()=>reset())
+  if(original&&(!c.donor.has(original.donor_id)||!c.campaign.has(original.campaign_id)||!c.sponsor.has(original.sponsorship_id)))
+    return blocked(s,'This pledge is no longer available. Refresh the organization.')
+  const donor=original?null:picker('Donor',donors,opts.donor_id,()=>reset())
+  const donorKey=()=>original?.donor_id||donor.key()
   const date=field('Received on',opts.received_on||c.today,'date',{required:true,max:c.today})
   const reference=textField('Reference',opts.reference,500)
   const lines=node('div','rf-splits'), rows=[]
-  const due=node('strong','rf-total'), split=btn('+ Split donation',()=>{if(rows.length<100){addLine();mark()}},'rf-split-add')
+  const due=node('strong','rf-total')
+  const split=btn('Split donation',()=>{
+    if(rows.length>=100||!donorKey())return
+    addLine()
+    mark()
+    rows.at(-1).campaign.focus()
+  },'rf-add')
+  split.prepend(icon('plus'))
   function mark(){lines.dispatchEvent(new Event('change',{bubbles:true}))}
   function pledgeLabel(p){
     const sp=c.sponsor.get(p.sponsorship_id)
     return together(c.ward.get(sp.beneficiary_id)?.display_name,spanText(sp),c.money(balance(p))+' due')
+  }
+  const active=g=>g&&date.value&&phase(g.start_on,g.end_on,date.value)==='Active'
+  const campaigns=[...d.campaigns].sort((a,b)=>a.name.localeCompare(b.name))
+  function refreshCampaigns(item,id=item.campaign.value){
+    const options=campaigns.filter(active)
+    const label=!date.value?'Choose a receipt date':options.length?'Choose a campaign':'No active campaigns on this date'
+    item.campaign.replaceChildren(new Option(label,''),...options.map(g=>new Option(g.name,g.id)))
+    item.campaign.value=options.some(g=>g.id===id)?id:''
+    if(!item.campaign.value||!item.pledge.childElementCount)item.campaign.onchange()
+  }
+  date.onchange=()=>{
+    for(const item of rows)if(!item.fixed)refreshCampaigns(item)
   }
   function getTotal(){
     const value=rows.reduce((sum,r)=>{
       const [units,part='']=r.value.value.trim().replace(',','.').split('.')
       return sum+Number(units+part.padEnd(2,'0'))
     },0)
-    split.disabled=!donor.key()||rows.length>=100
+    split.disabled=!donorKey()||rows.length>=100
     due.textContent=Number.isSafeInteger(value)&&value>0?c.money(value):'—'
   }
-  function addLine(pledge=null,campaign=null,minor=null){
-    const open=ordered(d.pledges.filter(p=>p.donor_id===donor.key()&&balance(p)>0),'made_on')
-    const select=node('select')
-    const groups=[['Sponsorship payments',open.map(p=>['p'+p.id,pledgeLabel(p)])],['Campaign gifts',d.campaigns.map(g=>['c'+g.id,g.name])]]
-    select.required=true
-    select.add(new Option('Choose a pledge or campaign',''))
-    for(const [label,options] of groups){
-      if(!options.length)continue
-      const group=node('optgroup')
-      group.label=label
-      for(const [value,text] of options)group.append(new Option(text,value))
-      select.add(group)
+  function clearErrors(){
+    for(const {campaign,pledge,value} of rows){
+      campaign?.setCustomValidity('')
+      pledge?.setCustomValidity('')
+      value.setCustomValidity('')
     }
-    const key=pledge?'p'+pledge.id:campaign?'c'+campaign:''
-    select.value=key
-    control('Apply to',select)
-    const value=amount('Amount ('+c.org.currency+')',pledge?balance(pledge):minor)
-    const hint=node('p','rf-note')
-    const line=node('div','rf-split',select.rfWrap)
-    const item={select,value,line}
-    function update(){
-      const p=select.value.startsWith('p')?c.pledge.get(select.value.slice(1)):null
-      hint.textContent=p?pledgeLabel(p):''
-      value.value=p?humanAmount(balance(p)):''
-      getTotal()
+  }
+  function addLine(fixed=null,campaignId='',minor=null){
+    const line=node('div','rf-split')
+    const value=amount('Amount ('+c.org.currency+')',fixed?balance(fixed):minor)
+    const item={fixed,value}
+    if(fixed){
+      const g=c.campaign.get(fixed.campaign_id)
+      if(g.start_on)date.min=g.start_on
+      if(g.end_on&&g.end_on<c.today)date.max=g.end_on
+      line.append(node('div','rf-field rf-sponsorship-context',node('strong','',g.name),node('small','rf-hint',pledgeLabel(fixed))))
+    }else{
+      const campaign=choice('Campaign',[]), pledge=choice('Outstanding pledge',[],null,false)
+      const hint=node('p','rf-note')
+      item.campaign=campaign
+      item.pledge=pledge
+      campaign.onchange=()=>{
+        const open=campaign.value?ordered(d.pledges.filter(p=>p.donor_id===donorKey()&&p.campaign_id===campaign.value&&balance(p)>0),'made_on'):[]
+        pledge.replaceChildren(new Option('Direct donation',''),...open.map(p=>new Option(pledgeLabel(p),p.id)))
+        pledge.value=''
+        pledge.rfWrap.hidden=pledge.disabled=!open.length
+        value.disabled=!campaign.value
+        pledge.onchange()
+      }
+      pledge.onchange=()=>{
+        const p=c.pledge.get(pledge.value)
+        hint.textContent=p?pledgeLabel(p):''
+        value.value=p?humanAmount(balance(p)):''
+        clearErrors()
+        getTotal()
+      }
+      refreshCampaigns(item,campaignId)
+      if(campaign.value&&minor!=null)value.value=humanAmount(minor)
+      line.append(campaign.rfWrap,pledge.rfWrap,hint)
     }
-    select.onchange=update
-    if(pledge)hint.textContent=pledgeLabel(pledge)
     value.oninput=getTotal
     const group=node('div','rf-split-size',value.rfWrap)
     if(rows.length)group.append(btn('Remove',()=>{
       line.remove()
       rows.splice(rows.indexOf(item),1)
+      clearErrors()
       getTotal()
       mark()
     },'small danger'))
     rows.push(item)
-    line.append(hint,group)
+    line.append(group)
     lines.append(line)
     getTotal()
   }
-  function reset(p=null,campaign=null,minor=null){
+  function reset(campaign=null,minor=null){
     rows.length=0
     lines.replaceChildren()
-    split.disabled=!donor.key()
-    if(!donor.key()){
-      lines.append(node('p','rf-empty','Choose a donor to see open pledges and campaigns.'))
+    if(!donorKey()){
+      lines.append(node('p','rf-empty','Choose a donor to allocate this donation.'))
       getTotal()
       return
     }
-    const general=d.campaigns.find(g=>g.name==='General donations')||d.campaigns[0]
-    const hasUnpaid=d.pledges.some(v=>v.donor_id===donor.key()&&balance(v)>0)
-    addLine(p,campaign||(!hasUnpaid?general?.id:null),minor)
+    addLine(original,campaign,minor)
   }
-  reset(original,opts.campaign_id,opts.amount_minor)
-  s.body.append(block('Payment details',donor,pair(date,reference)),block('Allocation',lines,
-    node('div','rf-between',split,node('div','rf-total-wrap',node('span','','Total'),due))))
+  reset(opts.campaign_id,opts.amount_minor)
+  const identity=donor||facts([['Donor',c.donor.get(original.donor_id).display_name]])
+  s.body.append(block('Payment details',identity,pair(date,reference)),
+    node('section','rf-block rf-allocation',sectionTitle('Allocation',split),lines,
+      node('div','rf-total-wrap',node('span','','Total'),due)))
   s.bind('Record donation',()=>{
-    const donor_id=donor.selectedID()
+    const donor_id=original?.donor_id||donor.selectedID()
     const seen=new Set()
-    const allocations=rows.map(({select,value})=>{
-      const key=select.value
-      if(!key||seen.has(key))invalid(select,'Choose a different pledge or campaign for each line.')
+    const allocations=rows.map(({fixed,campaign,pledge,value})=>{
+      const campaign_id=fixed?.campaign_id||campaign.value
+      if(!active(c.campaign.get(campaign_id)))invalid(campaign||date,'Choose a campaign active on the payment date.')
+      const p=fixed||c.pledge.get(pledge.value)
+      if(!fixed&&pledge.value&&(!p||p.donor_id!==donor_id||p.campaign_id!==campaign_id||balance(p)<=0))
+        invalid(pledge,'Choose an open pledge for this donor and campaign.')
+      const key=p?'p'+p.id:'c'+campaign_id
+      if(seen.has(key))invalid(p?pledge:campaign,'Choose a different pledge or campaign for each line.')
       seen.add(key)
-      const p=key.startsWith('p')?c.pledge.get(key.slice(1)):null
-      const campaign_id=p?.campaign_id||key.slice(1)
       const amount_minor=asMinor(value)
       if(p&&amount_minor>balance(p))invalid(value,'The outstanding balance is '+c.money(balance(p))+'. Split any remaining amount.')
-      const campaign=c.campaign.get(campaign_id)
-      if(!campaign||(campaign.start_on&&campaign.start_on>date.value)||(campaign.end_on&&campaign.end_on<date.value))
-        invalid(select,'Choose a campaign active on the payment date.')
       return {campaign_id,amount_minor,...(p?{pledge_id:p.id}:{})}
     })
-    if(!allocations.length)throw Error('Choose a pledge or campaign.')
+    if(!allocations.length)throw Error('Choose a campaign.')
     const amount_minor=total(allocations)
     if(!Number.isSafeInteger(amount_minor)||amount_minor>999999999999999)throw Error('The total exceeds the supported range.')
     return {donor_id,received_on:date.value,reference:reference.value.trim()||null,amount_minor,

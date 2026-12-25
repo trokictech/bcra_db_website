@@ -1,7 +1,7 @@
 import {icon} from './icons.js?v=groupedFilters1'
 import {openLegacy} from './history.js?v=palette1'
 import {login, logout, call, resume, site, finishInvite, sendInvite} from './connection.js?v=cycles5'
-import {mountWorkspace} from './workspace.js?v=donationDetails1'
+import {mountWorkspace} from './workspace.js?v=campaigns1'
 
 window.mountAppearance(icon)
 const $ = id => document.getElementById(id)
@@ -334,7 +334,7 @@ function compareRoles(){
     ['Export CSV files without notes',columns],
     ['Add and edit donors and beneficiaries',['staff','admin']],
     ['Manage contracts, sponsorships and pledges',['staff','admin']],
-    ['Manage cities, managers and local organizations',['staff','admin']],
+    ['Manage cities, managers, local organizations and campaigns',['staff','admin']],
     ['Roll over sponsorship cycles',['staff','admin']],
     ['Record donations',['treasurer','admin']],
     ['Apply payments to pledges',['treasurer','admin']],

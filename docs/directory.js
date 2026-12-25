@@ -1,19 +1,24 @@
 import {icon as symbol} from './icons.js?v=groupedFilters1'
-import {openAssignments,cityTags} from './assignments.js?v=groupedFilters1'
-import {confirmDiscard,drawerTrail,editSlots,profileNote} from './record-forms.js?v=donationDetails1'
+import {openAssignments,cityTags} from './assignments.js?v=campaigns1'
+import {confirmDiscard,drawerTrail,editSlots,profileNote} from './record-forms.js?v=campaigns1'
+import {labels,localDay,phase} from './ledger.js?v=campaigns1'
 
 /* Shared directory data is scoped to the open organization. A manager is
    a field contact. Editing a contact never changes sign-in permissions. */
-export const directoryKinds={
+const contactKinds={
   city:{key:'cities',title:'City',plural:'Cities',ref:'city_id',columns:'name manager organization linked status'},
   manager:{key:'managers',title:'Manager',plural:'Managers',ref:'manager_id',columns:'name places linked phone email status'},
   partner:{key:'partners',title:'Local organization',plural:'Local organizations',ref:'local_organization_id',columns:'name places linked phone email status'}
+}
+/* Campaigns come from the paged records API alongside their allocations. */
+export const directoryKinds={...contactKinds,
+  campaign:{key:'campaigns',title:'Campaign',plural:'Campaigns',ref:'campaign_id',icon:'calendar',columns:'name status start end count donated'}
 }
 export const directoryViews=Object.fromEntries(Object.entries(directoryKinds).map(([kind,d])=>
   [kind,[d.plural,'New '+d.title.toLowerCase(),d.columns,'name',1]]))
 export function checkDirectory(snapshot,orgId){
   const verified={}
-  for(const {key} of Object.values(directoryKinds)){
+  for(const {key} of Object.values(contactKinds)){
     const rows=snapshot?.[key]
     if(!Array.isArray(rows)||rows.some(r=>!r.id||r.org_id!==orgId)||new Set(rows.map(r=>r.id)).size!==rows.length)
       throw Error('Unable to verify the organization directory. Refresh the workspace.')
@@ -21,11 +26,28 @@ export function checkDirectory(snapshot,orgId){
   }
   return verified
 }
-export function directoryIndex(data){
+/* A split receipt counts once in each campaign. Only the amounts allocated
+   to that campaign belong in its total. */
+function campaignUsage(data){
+  const usage=new Map()
+  for(const a of data.donation_allocations||[]){
+    if(!usage.has(a.campaign_id))usage.set(a.campaign_id,{receipts:new Set(),amount:0})
+    const group=usage.get(a.campaign_id)
+    group.receipts.add(a.donation_id)
+    group.amount+=Number(a.amount_minor)
+  }
+  return usage
+}
+export function directoryIndex(data,today=localDay()){
   const result={}
+  const usage=campaignUsage(data)
+  result.campaign=(data.campaigns||[]).map(({id,name,program,start_on:start,end_on:end})=>{
+    const group=usage.get(id)
+    return {id,name,program,start,end,status:phase(start,end,today),count:group?.receipts.size||0,donated:group?.amount||0}
+  })
   const names=kind=>new Map(data[kind].map(row=>[row.id,row.name]))
   const managers=names('managers'),partners=names('partners')
-  for(const [type,{key,ref}] of Object.entries(directoryKinds)){
+  for(const [type,{key,ref}] of Object.entries(contactKinds)){
     const linked=new Map()
     for(const b of data.beneficiaries)if(b[ref])linked.set(b[ref],(linked.get(b[ref])||0)+1)
     result[type]=data[key].map(row=>{
@@ -57,6 +79,7 @@ export function editPencil(caption,run){
 }
 const fields={
   name:['Name','text',255],manager_id:['Manager','manager'],local_organization_id:['Local organization','partner'],
+  start_on:['Start date','date'],end_on:['End date','date'],
   phone:['Phone','tel',100],email:['Email','email',320],address:['Address','text',1000],notes:['Notes','textarea',8000],
   legacy_id:['Legacy ID','text',255]
 }
@@ -77,7 +100,7 @@ function inputField(data,record,kind,key){
   }else{
     control=element(type==='textarea'?'textarea':'input')
     if(type!=='textarea')control.type=type
-    control.maxLength=max
+    if(max)control.maxLength=kind==='campaign'&&key==='name'?120:max
     control.required=key==='name'
   }
   control.name=key
@@ -93,9 +116,32 @@ export function directoryImpact(data,kind,record,changed){
   if(!record?.id)return 0
   const ref=directoryKinds[kind].ref
   const different=key=>Object.hasOwn(changed,key)&&(record[key]??null)!==changed[key]
+  if(kind==='campaign')return different('name')?campaignUsage(data).get(record.id)?.receipts.size||0:0
   return data.beneficiaries.filter(b=>b[ref]===record.id && (different('name') ||
     kind==='city' && ((different('manager_id')&&b.manager_inherited) ||
     (different('local_organization_id')&&b.local_organization_inherited)))).length
+}
+const campaignDate=new Intl.DateTimeFormat('en-CA',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'})
+function campaignDateText(value,key){
+  return value?campaignDate.format(new Date(value+'T00:00:00Z')):key==='start_on'?'No start date':'Open-ended'
+}
+function campaignError(data,id,values){
+  const {name,start_on:start,end_on:end}=values
+  if(data.campaigns.some(c=>c.id!==id&&c.name.trim().toLowerCase()===name.toLowerCase()))
+    return ['name','A campaign with this name already exists.']
+  if(start&&end&&end<start)return ['end_on','Choose an end date on or after the start date.']
+  if(!id||(!start&&!end))return
+  const receipts=new Set(data.donation_allocations.filter(a=>a.campaign_id===id).map(a=>a.donation_id))
+  const agreements=new Set(data.pledges.filter(p=>p.campaign_id===id).map(p=>p.sponsorship_id))
+  const outside=(first,last)=>start&&first<start?'start_on':end&&last>end?'end_on':null
+  for(const row of data.donations)if(receipts.has(row.id)){
+    const key=outside(row.received_on,row.received_on)
+    if(key)return [key,'Keep the donation received on '+campaignDateText(row.received_on)+' within the campaign dates.']
+  }
+  for(const row of data.sponsorships)if(agreements.has(row.id)){
+    const key=outside(row.start_on,row.end_on)
+    if(key)return [key,'The dates must cover the entire sponsorship from '+campaignDateText(row.start_on)+' to '+campaignDateText(row.end_on)+'.']
+  }
 }
 export function openDirectory(ctx,kind,id=null,options={}){
   const {data,org}=ctx
@@ -103,10 +149,10 @@ export function openDirectory(ctx,kind,id=null,options={}){
   const item=id?data[def.key].find(x=>x.id===id):{}
   const canEdit=['owner','admin','staff'].includes(org.role)
   if(!item||(!id&&!canEdit))return
-  const isCity=kind==='city',singular=def.title.toLowerCase()
-  const people=id?data.beneficiaries.filter(b=>b[def.ref]===id):[]
-  const cities=id&&!isCity?data.cities.filter(c=>c[def.ref]===id&&!c.archived).sort(sortNames):[]
-  const editable=canEdit&&!item.archived
+  const isCity=kind==='city',isCampaign=kind==='campaign',singular=def.title.toLowerCase()
+  const people=id&&!isCampaign?data.beneficiaries.filter(b=>b[def.ref]===id):[]
+  const cities=id&&!isCity&&!isCampaign?data.cities.filter(c=>c[def.ref]===id&&!c.archived).sort(sortNames):[]
+  const editable=canEdit&&!item.archived&&!(isCampaign&&item.program)
   const dialog=element('dialog','rf-sheet dir-sheet')
   dialog.setAttribute('aria-labelledby','directory-title')
   const heading=element('h2','',id?item.name:'New '+singular)
@@ -141,7 +187,8 @@ export function openDirectory(ctx,kind,id=null,options={}){
     else if(saved?.id)ctx.open(kind,saved.id,state)
   }
   const close=trail.control(requestCancel,'Close '+singular)
-  const content=element('div','rf-head-content',element('div','rf-type',def.title+(item.archived?' · Archived':'')),top)
+  const status=isCampaign&&id?phase(item.start_on,item.end_on,ctx.today||localDay()):item.archived?'Archived':''
+  const content=element('div','rf-head-content',element('div','rf-type',def.title+(status?' · '+status:'')),top)
   const head=element('div','rf-head',content,close)
   const bottom=element('div','rf-bottom',actions)
   const form=element('form','rf-shell',head,error,impact,body,bottom)
@@ -159,6 +206,7 @@ export function openDirectory(ctx,kind,id=null,options={}){
     if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)requestCancel()
   }
   dialog.onclose=()=>dialog.remove()
+  let lastRequest='',requestKey
   async function save(payload){
     if(busy)return
     busy=true
@@ -166,6 +214,14 @@ export function openDirectory(ctx,kind,id=null,options={}){
     dialog.setAttribute('aria-busy','true')
     dialog.firstElementChild.inert=true
     try{
+      if(isCampaign){
+        const request=JSON.stringify(payload)
+        if(request!==lastRequest){
+          requestKey=crypto.randomUUID()
+          lastRequest=request
+        }
+        payload={...payload,idempotency_key:requestKey}
+      }
       const saved=await ctx.save(kind,{...payload,...(id?{id,version:item.version}:{})})
       finish(saved)
     }catch(e){
@@ -190,19 +246,33 @@ export function openDirectory(ctx,kind,id=null,options={}){
     question.showModal()
   }
   const destinations=isCity?['manager_id','local_organization_id']:[]
+  const detailKeys=isCampaign?['start_on','end_on']:['phone','email','address','notes','legacy_id']
   const cells={}
   function startEdit(){
     if(busy||!editable||editor)return
     const prior=trail.position()
     const slots=editSlots()
-    const controls={}
-    for(const key of ['name',...destinations,...contact,'legacy_id']){
+    const controls={},createFields=[]
+    for(const key of ['name',...destinations,...detailKeys]){
       const {control,field}=inputField(data,item,kind,key)
       controls[key]=control
       const label=fieldName(key,kind)
-      if(!id)body.append(field)
+      if(!id)createFields.push(field)
       else if(key==='name')slots.name(top,control,label)
       else slots.value(cells[key],control,label)
+    }
+    if(!id){
+      if(isCampaign){
+        const [name,start,end]=createFields
+        body.append(element('section','rf-block',element('h3','','Campaign details'),name,element('div','rf-pair',start,end)),
+          element('p','rf-note','Both dates are optional. Donations can be received through the end date.'))
+      }else body.append(...createFields)
+    }
+    if(isCampaign){
+      controls.start_on.oninput=controls.end_on.oninput=()=>{
+        controls.start_on.setCustomValidity('')
+        controls.end_on.setCustomValidity('')
+      }
     }
     const cancel=()=>{
       if(busy)return
@@ -248,15 +318,25 @@ export function openDirectory(ctx,kind,id=null,options={}){
         return
       }
       if(!Object.keys(patch).length){cancel();return}
+      if(isCampaign){
+        const issue=campaignError(data,id,{...item,...patch})
+        if(issue){
+          const [key,message]=issue
+          controls[key].setCustomValidity(message)
+          controls[key].reportValidity()
+          return
+        }
+      }
       const n=directoryImpact(data,kind,item,patch)
       if(n&&impact.hidden){
-        impact.textContent='This change updates '+n.toLocaleString('en-CA')+' linked '+(n===1?'beneficiary':'beneficiaries')+'. Sponsorships and payments stay unchanged.'
+        impact.textContent=isCampaign?'The new campaign name will appear on '+n.toLocaleString('en-CA')+' existing '+(n===1?'donation.':'donations.'):
+          'This change updates '+n.toLocaleString('en-CA')+' linked '+(n===1?'beneficiary':'beneficiaries')+'. Sponsorships and payments stay unchanged.'
         impact.hidden=false
         submit.textContent='Confirm change'
         submit.focus()
         return
       }
-      return save(patch)
+      return save(isCampaign?{name:controls.name.value.trim(),start_on:controls.start_on.value||null,end_on:controls.end_on.value||null}:patch)
     }
     body.scrollTop=0
     controls.name.focus({preventScroll:true})
@@ -267,7 +347,7 @@ export function openDirectory(ctx,kind,id=null,options={}){
     for(const key of keys){
       const label=fieldName(key,kind)
       const value=element('dd','dir-value')
-      const content=element('span','dir-text',item[key]||'—')
+      const content=element('span','dir-text',isCampaign?campaignDateText(item[key],key):item[key]||'—')
       if(Object.hasOwn(directoryKinds,fields[key][1])){
         const related=relation(data,key).find(r=>r.id===item[key])
         if(related)content.replaceChildren(action(related.name,()=>leave(trail.follow(fields[key][1],related.id)),'dir-arrow'))
@@ -275,7 +355,7 @@ export function openDirectory(ctx,kind,id=null,options={}){
       }
       value.append(key==='notes'&&item.notes?.trim()?profileNote(item.notes,trail.view):content)
       cells[key]=value
-      const empty=!item[key]&&!destinations.includes(key)
+      const empty=!isCampaign&&!item[key]&&!destinations.includes(key)
       const row=element('div',empty?'rf-detail is-empty':'rf-detail',element('dt','',label),value)
       row.setAttribute('data-field',key)
       list.append(row)
@@ -283,19 +363,22 @@ export function openDirectory(ctx,kind,id=null,options={}){
     block.append(list)
     body.append(block)
   }
-  const contact=['phone','email','address','notes']
   if(id){
     if(editable)top.append(editPencil('Edit '+singular,startEdit))
-    counter=action('View '+people.length.toLocaleString('en-CA')+' '+(people.length===1?'beneficiary':'beneficiaries'),
+    const count=isCampaign?campaignUsage(data).get(id)?.receipts.size||0:people.length
+    const label=isCampaign?(count===1?'donation':'donations'):(count===1?'beneficiary':'beneficiaries')
+    counter=action('View '+count.toLocaleString('en-CA')+' '+label,
       ()=>leave(()=>ctx.showLinked(kind,id)),'dir-counter')
-    counter.disabled=!people.length
+    counter.disabled=!count
     counter.append(symbol('next'))
     body.append(counter)
     if(isCity){
       factsBlock('Assignments',destinations)
     }
-    factsBlock(isCity?'City details':'Contact',[...contact,'legacy_id'])
-    if(!isCity){
+    factsBlock(isCampaign?'Campaign dates':isCity?'City details':'Contact',detailKeys)
+    if(isCampaign&&item.program)
+      body.append(element('p','rf-note','This campaign is managed by the '+labels[item.program]+' sponsorship program.'))
+    if(!isCity&&!isCampaign){
       const title=element('div','rf-between',element('h3','','Assigned cities',element('span','area-count',String(cities.length))))
       if(editable&&data.cities.some(c=>!c.archived)){
         title.append(action('Manage cities',()=>openAssignments(ctx,{kind,record:item,onSaved:()=>{
@@ -315,9 +398,9 @@ export function openDirectory(ctx,kind,id=null,options={}){
       }
       body.append(links)
     }
-    if(canEdit&&(item.archived||(!people.length&&!cities.length)))
+    if(canEdit&&!isCampaign&&(item.archived||(!people.length&&!cities.length)))
       actions.append(action(item.archived?'Restore':'Archive',changeState,item.archived?'small':'small danger'))
-    if(!trail.back)actions.append(action('Close',requestCancel))
+    if(!trail.back&&!isCampaign)actions.append(action('Close',requestCancel))
   }else{
     for(const key of destinations)item[key]=options[key]||null
   }

@@ -1,6 +1,6 @@
 import {records,rollover} from './connection.js?v=cycles5'
-import {ageAt,within,cyclesFor,csv,localDay,fold,labels,choicesOf} from './ledger.js?v=groupedFilters1'
-import {multiFilter} from './filters.js?v=groupedFilters1'
+import {ageAt,within,cyclesFor,csv,localDay,fold,labels,choicesOf} from './ledger.js?v=campaigns1'
+import {multiFilter} from './filters.js?v=campaigns1'
 
 const alreadyCovered='Covered in target cycle'
 

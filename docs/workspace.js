@@ -1,11 +1,11 @@
 import {icon as symbol} from './icons.js?v=groupedFilters1'
-import {openAssignments} from './assignments.js?v=groupedFilters1'
-import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=donationDetails1'
+import {openAssignments} from './assignments.js?v=campaigns1'
+import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=campaigns1'
 import {records,reviewLegacy,directoryRecords,assignCities} from './connection.js?v=cycles5'
-import {openRecord,contractLabels,contractFlags,contractBand} from './record-forms.js?v=donationDetails1'
-import {tables,labels,ageLimits,sum,localDay,anniversary,summarize,dateShortcuts,cycleLabel,hasNotes,changeProgram,choicesOf,selection,programContext,filterCounts,filterRows,sortRows,share,csv} from './ledger.js?v=groupedFilters1'
-import {multiFilter,attachPanel} from './filters.js?v=groupedFilters1'
-import {renewalReview,rolloverReview} from './renewals.js?v=groupedFilters1'
+import {openRecord,contractLabels,contractFlags,contractBand} from './record-forms.js?v=campaigns1'
+import {tables,labels,ageLimits,sum,localDay,anniversary,summarize,dateShortcuts,cycleLabel,hasNotes,changeProgram,choicesOf,selection,programContext,filterCounts,filterRows,sortRows,share,csv} from './ledger.js?v=campaigns1'
+import {multiFilter,attachPanel} from './filters.js?v=campaigns1'
+import {renewalReview,rolloverReview} from './renewals.js?v=campaigns1'
 
 const views={
   sponsorship:['Sponsorships','New sponsorship','name program primary secondary start end period total paid due status','end',-1],
@@ -23,11 +23,12 @@ const headings={linked:'Beneficiaries',places:'Assigned cities',city_names:'City
   role:'Role',share:'In range',donor_code:'Donor ID',made:'Pledged on',last_payment:'Last payment',transaction:'Transaction ID',
   qbid:'QuickBooks ID',contract:'Contract',school:'School',gpa:'GPA',adults:'Adults',children:'Children',warning:'Age flag',expiry:'Contract expiry',
   manager:'Manager',organization:'Local organization',unassigned:'Unallocated',dob:'Date of birth'}
-const extra={city:'legacy email phone address',manager:'legacy city_names address',partner:'legacy city_names address',review:'legacy donor_code program made transaction source_index status',donor:'company qbid address last_payment period',beneficiary:'start contract dob children adults manager organization school gpa secondary phone email address warning expiry',sponsorship:'legacy city manager',donation:'qbid legacy unassigned',report:'donor_code qbid legacy made last_payment transaction city manager'}
+const extra={city:'legacy email phone address',manager:'legacy city_names address',partner:'legacy city_names address',campaign:'program',review:'legacy donor_code program made transaction source_index status',donor:'company qbid address last_payment period',beneficiary:'start contract dob children adults manager organization school gpa secondary phone email address warning expiry',sponsorship:'legacy city manager',donation:'qbid legacy unassigned',report:'donor_code qbid legacy made last_payment transaction city manager'}
 const amountRoles={total:'pledged',share:'pledged',paid:'paid',due:'due',donated:'paid',unassigned:'unallocated'}
 const amounts=new Set(Object.keys(amountRoles))
 const paymentHelp=['Payment status','The row shows all pledges for this person across all cycles. The payment filter matches any individual pledge. Each person counts once.']
 const columnHelp={
+  campaign:{donated:['Campaign allocations','Each donation counts once per campaign. Only the amount allocated to this campaign is included here.']},
   donor:{due:paymentHelp,donated:['Donated','All donations received, including direct gifts. Paid includes only money applied to pledges.']},
   beneficiary:{due:paymentHelp},
   donation:{status:['Legacy settlements','Legacy settlements use the original paid date and full pledge amount. Reconcile these entries before combining them with accounting exports.'],
@@ -116,7 +117,7 @@ function expiryDetail(r){
   return [expiryText[r.expiry],r.start?dateRange(r):'The contract ends on '+date(r.end)+'.']
 }
 const count=n=>n.toLocaleString('en-CA')
-const csvName={city:'Cities',manager:'Managers',partner:'Local-organizations',review:'Unmatched-pledges',donor:'Donors',beneficiary:'Beneficiaries',donation:'Donations',sponsorship:'Sponsorships',report:'Pledges'}
+const csvName={city:'Cities',manager:'Managers',partner:'Local-organizations',campaign:'Campaigns',review:'Unmatched-pledges',donor:'Donors',beneficiary:'Beneficiaries',donation:'Donations',sponsorship:'Sponsorships',report:'Pledges'}
 function el(tag,css,...children){
   const node=document.createElement(tag)
   if(css)node.className=css
@@ -260,6 +261,8 @@ function initial(type){
 function heading(type,key){
   if(type==='review'&&key==='last_payment')return 'Paid date'
   if(key==='name'&&directoryKinds[type])return directoryKinds[type].title
+  if(type==='campaign'&&key==='count')return 'Donations'
+  if(type==='campaign'&&key==='donated')return 'Allocated'
   if(key==='name')return type==='donor'||type==='donation'?'Donor':'Beneficiary'
   if(type==='donation'&&key==='start')return 'Received on'
   if(type==='donation'&&key==='paid')return 'Amount'
@@ -429,7 +432,7 @@ export function mountWorkspace(root,org,back){
        and fetch the affected registers before reopening the profile. */
     const partial=data&&(changed==='assignments'||directoryKinds[changed]||changed==='beneficiary'||changed==='donor')
     const fresh=partial?{...data}:{}
-    const queue=!partial?tables.slice():changed==='donor'?['donors']:['beneficiaries','enrollments']
+    const queue=!partial?tables.slice():changed==='donor'?['donors']:changed==='campaign'?['campaigns']:['beneficiaries','enrollments']
     try{
       async function fetchTable(){
         while(queue.length && !stale()){
@@ -446,7 +449,7 @@ export function mountWorkspace(root,org,back){
         }
       }
       const requests=Array.from({length:Math.min(queue.length,5)},fetchTable)
-      if(!partial||changed!=='donor')requests.push(directoryRecords('list',{org_id:org.id}).then(snapshot=>{
+      if(!partial||!['donor','campaign'].includes(changed))requests.push(directoryRecords('list',{org_id:org.id}).then(snapshot=>{
         Object.assign(fresh,checkDirectory(snapshot,org.id))
       }))
       if(!partial)requests.push(reviewLegacy(org.id).then(rows=>{
@@ -465,7 +468,7 @@ export function mountWorkspace(root,org,back){
         filters.contract=selection(choicesOf(filters.contract).filter(value=>value!==key))
         filters.eligibility=selection(choicesOf(filters.eligibility).filter(value=>!value.startsWith(key)))
       }
-      index={...summarize(data,today),...directoryIndex(data)}
+      index={...summarize(data,today),...directoryIndex(data,today)}
       tell(note)
       render()
       tablePanel.hidden=false
@@ -479,7 +482,7 @@ export function mountWorkspace(root,org,back){
       flash.append(' ',btn('Retry','small',()=>load()))
     }finally{if(!stale()){refresh.disabled=false;tablePanel.removeAttribute('aria-busy')}}
   }
-  function showLinked(kind,id){go('beneficiary',{[directoryKinds[kind].ref]:id})}
+  function showLinked(kind,id){go(kind==='campaign'?'donation':'beneficiary',{[directoryKinds[kind].ref]:id})}
   const context=()=>({org,data,money,today,open,save,showLinked,
     readPhoto:id=>records('photo',{org_id:org.id,id})})
   function open(k,id=null,defaults={}){
@@ -493,10 +496,11 @@ export function mountWorkspace(root,org,back){
     try{
       const directory=directoryKinds[action]
       const scoped={...payload,org_id:org.id}
-      const response=action==='assignments'?await assignCities(scoped):await (directory?directoryRecords:records)(action,scoped)
+      const response=action==='assignments'?await assignCities(scoped):await (directory&&action!=='campaign'?directoryRecords:records)(action,scoped)
       if(stopped)return response
       const label=action==='assignments'?response.updated+' '+(response.updated===1?'city updated':'cities updated'):directory?directory.title+' saved':action==='promote'?'Student enrollment added':action==='donation'?'Donation recorded':views[action][0].slice(0,-1)+' saved'
-      await load((action==='beneficiary'?'Beneficiary saved':label)+'.',true,action)
+      const donorNumber=action==='donor'&&!payload.id&&response.legacy_id!=null?' · ID '+response.legacy_id:''
+      await load((action==='beneficiary'?'Beneficiary saved':label)+donorNumber+'.',true,action)
       return response
     }finally{writing=false}
   }
@@ -529,7 +533,7 @@ export function mountWorkspace(root,org,back){
     const sections=[
       ['Records',['sponsorship','donor','beneficiary','donation']],
       ['Reports',['report','review']],
-      ['Directory',['city','manager','partner']]
+      ['Directory',Object.keys(directoryKinds)]
     ]
     for(const [group,keys] of sections){
       nav.append(el('span','nav-group',group))
@@ -538,7 +542,7 @@ export function mountWorkspace(root,org,back){
       for(const key of keys){
         if(key==='review'&&!index.review.length)continue
         const label=views[key][0]
-        const b=iconButton(label,key,'',()=>go(key))
+        const b=iconButton(label,directoryKinds[key]?.icon||key,'',()=>go(key))
         if(key==='review')b.append(el('span','review-count',count(index.review.length)))
         b.setAttribute('aria-pressed',String(type===key))
         nav.append(b)
@@ -656,7 +660,7 @@ export function mountWorkspace(root,org,back){
       return dropdown('note','All notes',[['yes','Has '+owner+'note'],['no','No '+owner+'note']])
     }
     if(directoryKinds[type]){
-      filter('status','All records',[['Active','Active'],['Archived','Archived']])
+      filter('status','All records',type==='campaign'?[['Active','Active'],['Upcoming','Upcoming'],['Ended','Ended']]:[['Active','Active'],['Archived','Archived']])
       if(type==='city'){
         filter('manager_id','All managers',directoryOptions('manager'))
         filter('local_organization_id','All local organizations',directoryOptions('partner'))
@@ -1018,7 +1022,7 @@ export function mountWorkspace(root,org,back){
     grid.setAttribute('data-register',type)
     /* Reserve space for the full register even when a filter makes the total smaller. */
     if(cols.some(key=>amounts.has(key))){
-      const maximum=type==='review'?sum(index.review,'total'):type==='donation'?index.totals.gifts:
+      const maximum=type==='review'?sum(index.review,'total'):type==='donation'||type==='campaign'?index.totals.gifts:
         type==='donor'?Math.max(index.totals.pledged,index.totals.gifts):index.totals.pledged
       const length=money(maximum).length
       if(length>11)grid.setAttribute('data-amount-width',length>15?'extra':'wide')
@@ -1063,7 +1067,7 @@ export function mountWorkspace(root,org,back){
       tr.append(th)
     }
     if(showActions)tr.append(el('th',actionClass,el('span','ws-sr',
-      type==='donation'?'Donor note':canEdit?'Notes and edit':'Notes')))
+      type==='donation'?'Donor note':type==='campaign'?'Edit':canEdit?'Notes and edit':'Notes')))
     grid.append(header)
     const body=el('tbody')
     for(const r of rows.slice(first,first+s.limit)){
@@ -1107,7 +1111,11 @@ export function mountWorkspace(root,org,back){
           if(r.email&&r.phone)cell.append(el('small','',r.phone))
         }else if(key==='count'){
           cell.className='numeric'
-          cell.textContent=count(value)
+          if(type==='campaign'&&value){
+            const link=btn(count(value),'dir-linked',()=>showLinked(type,r.id))
+            link.setAttribute('aria-label','View '+count(value)+(value===1?' donation for ':' donations for ')+r.name)
+            cell.append(link)
+          }else cell.textContent=count(value)
         }else if(key==='cycle'){
           cell.className='state-value'
           const cycles=donationCycles(r)
@@ -1196,7 +1204,7 @@ export function mountWorkspace(root,org,back){
         const right=el('td',actionClass)
         const note=noteButton(r.name,r.notes,type==='donation'||type==='donor'?'Donor':type==='beneficiary'?'Beneficiary':'')
         if(note)right.append(note)
-        if(canEdit&&!r.archived){
+        if(canEdit&&!r.archived&&!(type==='campaign'&&r.program)){
           const action=editPencil((directoryKinds[type]?'Edit ':'Edit contact information for ')+r.name,()=>open(type,r.id,directoryKinds[type]?{edit:true}:{inlineEdit:true}))
           right.append(action)
         }

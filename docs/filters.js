@@ -1,5 +1,5 @@
 import {icon} from './icons.js?v=groupedFilters1'
-import {choicesOf,fold,selection} from './ledger.js?v=groupedFilters1'
+import {choicesOf,fold,selection} from './ledger.js?v=campaigns1'
 
 let sequence=0
 const counts=new Intl.NumberFormat('en-CA')

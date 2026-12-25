@@ -208,7 +208,7 @@ export function summarize(data,today){
       const key=[campaign_id,line?.beneficiary_id,line?.program,line?.start,line?.end].join('/')
       distinct.set(key,{campaign_id,campaign:campaigns.get(campaign_id)?.name||'Unallocated',
         beneficiary_id:line?.beneficiary_id||'',recipient:line?.name||'',
-        program:line?line.program:'unlinked',period:line?.period||'unlinked',
+        program:line?.program||campaigns.get(campaign_id)?.program||'unlinked',period:line?.period||'unlinked',
         start:line?.start||'',end:line?.end||''})
     }
     const links=[...distinct.values()]
