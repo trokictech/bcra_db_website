@@ -358,7 +358,7 @@ export function mountWorkspace(root,org,back){
   const money=minor=>format.format(minor/100)
   let today=localDay(),cycles=[],ranges=[]
   const cycleName=r=>cycleLabel(r.start,r.end,data.org_cycles,today,ranges)
-  let actionObserver
+  let actionObserver,activeNavCount
   const state=Object.fromEntries(Object.keys(views).map(k=>[k,initial(k)]))
   const nav=el('nav','record-nav'), toolbar=el('section','record-tools'), results=el('section','record-table')
   const metrics=el('div','record-metrics'),flash=el('div')
@@ -531,7 +531,9 @@ export function mountWorkspace(root,org,back){
     headingCount.hidden=false
     pageTitle.textContent=views[type][0]
     headingCount.textContent=count(index[type].length)
-    countSlot.setAttribute('data-capacity',headingCount.textContent.replace(/\d/g,'8')+' / '+headingCount.textContent)
+    const capacity=headingCount.textContent.replace(/\d/g,'8')+' / '+headingCount.textContent
+    countSlot.setAttribute('data-capacity',capacity)
+    activeNavCount=null
     nav.replaceChildren()
     smallNav.replaceChildren()
     const sections=[
@@ -548,6 +550,15 @@ export function mountWorkspace(root,org,back){
         if(key==='review'&&!index.review.length)continue
         const label=views[key][0]
         const b=iconButton(label,directoryKinds[key]?.icon||key,'',()=>go(key))
+        if(group==='Records'){
+          const value=el('span','',count(index[key].length))
+          const slot=el('span','nav-count',value)
+          if(key===type){
+            activeNavCount=value
+            slot.setAttribute('data-capacity',capacity)
+          }
+          b.append(slot)
+        }
         if(key==='review')b.append(el('span','review-count',count(index.review.length)))
         b.setAttribute('aria-pressed',String(type===key))
         nav.append(b)
@@ -555,6 +566,7 @@ export function mountWorkspace(root,org,back){
       }
       smallNav.append(options)
     }
+    countSlot.classList.toggle('count-in-nav',!!activeNavCount)
     smallNav.value=type
     compact.replaceChildren(iconButton('','back','org-back',back),smallNav,el('span','',org.name))
     compact.firstElementChild.setAttribute('aria-label','Back to organizations')
@@ -963,6 +975,7 @@ export function mountWorkspace(root,org,back){
     if(invalid){
       updatePager(s,0)
       headingCount.hidden=true
+      if(activeNavCount)activeNavCount.textContent=''
       live.textContent='Choose an end date on or after the start date.'
       results.replaceChildren(el('p','status error',live.textContent))
       return
@@ -973,6 +986,7 @@ export function mountWorkspace(root,org,back){
     const first=updatePager(s,rows.length)
     live.textContent=count(rows.length)+' of '+count(index[type].length)+' '+(type==='report'?'pledges':views[type][0].toLowerCase())
     headingCount.textContent=rows.length===index[type].length?count(rows.length):count(rows.length)+' / '+count(index[type].length)
+    if(activeNavCount)activeNavCount.textContent=headingCount.textContent
     results.replaceChildren()
     const singleRecord=!!directoryKinds[type]||type==='donor'||type==='beneficiary'||financialView(type)
     const canEdit=profile&&singleRecord&&!financialView(type)

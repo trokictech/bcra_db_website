@@ -64,8 +64,8 @@
 
 /* 2. Actions and inputs. Use .primary for Save or Create, .cancel to return,
    .danger for destructive actions and .bare for a low-emphasis action.
-   Only commands get capitals. A row that opens a
-   record keeps its name, dates, amounts and labels in their original case. */
+   Commands and register headings use capitals. A row that opens a record
+   keeps its name, dates, amounts and labels in their original case. */
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body,h1,h2,h3,p{margin:0}
@@ -390,7 +390,8 @@ html:has(#app.inside-org){scrollbar-gutter:stable}
 .workspace button:not(.primary,.danger){font-family:inherit}
 .ws-side{position:sticky;top:22px;max-height:calc(100vh - 32px);overflow:auto;scrollbar-width:thin;min-width:0;padding-bottom:var(--space-sm)}
 .ws-org{padding:0 11px}
-.ws-org strong{display:block;line-height:1.42;letter-spacing:-.018em;overflow-wrap:anywhere;font-weight:720;font-size:.98rem;margin-top:9px}
+.ws-org strong,.compact-nav span{text-transform:uppercase;letter-spacing:.065em;font-weight:760}
+.ws-org strong{display:block;line-height:1.45;text-wrap:balance;overflow-wrap:anywhere;font-size:.875rem;margin-top:9px}
 .ws-side .org-back,.compact-nav .org-back{color:var(--muted);gap:7px;background:transparent;border:0;padding:var(--space-xs) 0}
 .org-back svg{width:16px}
 .record-nav{display:grid;gap:3px;margin-top:2px;padding:0 3px}
@@ -399,6 +400,15 @@ html:has(#app.inside-org){scrollbar-gutter:stable}
 .record-nav button svg{flex:none;opacity:.95}
 .record-nav button:hover:enabled:not([aria-pressed=true]){background:var(--soft);border-color:transparent}
 .record-nav button[aria-pressed=true],.record-nav button[aria-pressed=true]:hover:enabled{background:var(--banner);color:var(--banner-accent);font-weight:750}
+.record-nav button:has(.nav-count){gap:var(--space-sm)}
+.nav-count{
+  margin-inline-start:auto;font-variant-numeric:tabular-nums;white-space:nowrap;
+  color:var(--muted);font-size:.78rem;font-weight:660;letter-spacing:0
+}
+.record-nav [aria-pressed=true] .nav-count{color:inherit;font-weight:740}
+@media(min-width:1081px){
+  .ws-count-slot.count-in-nav{display:none}
+}
 .review-count,.area-count,.ws-count{display:inline-flex;align-items:center;justify-content:center;font-weight:680;letter-spacing:0;border-radius:8px;line-height:1.35}
 .review-count{margin-left:auto;background:var(--warning-bg);color:var(--warning);padding:2px 7px;font-size:.74rem}
 .ws-count,.area-count{padding:var(--space-xs) 9px;font-size:.82rem;background:var(--band);color:var(--muted)}
@@ -411,7 +421,7 @@ html:has(#app.inside-org){scrollbar-gutter:stable}
 .compact-nav{display:none}
 .workspace-head,.ws-title,.ws-buttons,.ws-tool-row,.filter-row,.record-pager,.renew-controls,.selected-bar{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 .workspace-head{justify-content:space-between;gap:var(--space-md);margin:2px 0 var(--space-lg)}
-.workspace .workspace-head h1{font-size:clamp(1.7rem,2.25vw,2.15rem);line-height:1.28}
+#app .workspace-head h1{font-size:clamp(1.6rem,2.1vw,1.95rem);line-height:1.28;text-transform:uppercase;letter-spacing:-.015em;font-weight:760}
 .ws-title{gap:13px}
 .record-tools :is(select,input),.record-pager select,.renew-controls select{
   height:var(--control-height);font-size:var(--filter-size);padding:0 10px;width:auto;max-width:100%
@@ -425,11 +435,16 @@ html:has(#app.inside-org){scrollbar-gutter:stable}
   display:grid;justify-content:stretch;align-content:start;align-items:start;text-align:left;gap:3px;
   padding:var(--space-md) clamp(13px,1.2vw,19px);border-radius:12px
 }
+/* Keep amounts aligned when a neighbouring label wraps. */
+@supports (grid-template-rows:subgrid){
+  .record-metrics .metric{grid-row:span 3;grid-template-rows:subgrid}
+}
 .record-metrics .metric:hover:enabled{background:var(--banner);border-color:var(--header-focus)}
-.metric span,.metric small{display:flex;align-items:center;color:var(--banner-muted);font-size:.82rem;line-height:1.4;font-weight:600;gap:7px}
+.metric span,.metric small{display:flex;align-items:center;line-height:1.4;gap:7px}
+.metric span{color:var(--header-ink);font-size:var(--label-size);letter-spacing:var(--action-spacing);font-weight:720;text-transform:uppercase}
 .metric span svg{color:var(--banner-accent);width:16px;height:16px}
 .metric strong{text-align:right;font-size:clamp(1.25rem,1.84vw,1.86rem);font-weight:730;letter-spacing:-.04em;overflow-wrap:anywhere}
-.metric small{font-size:.735rem;font-weight:510}
+.metric small{color:var(--banner-muted);font-size:.735rem;font-weight:510}
 .amount-pledged{--figure:var(--hero-pledged);--mark:var(--bcra-gold)}
 .amount-paid{--figure:var(--hero-paid);--mark:var(--paid-mint)}
 .amount-due{--figure:var(--hero-due);--mark:var(--balance-coral)}
@@ -587,7 +602,7 @@ button:is(.multi-trigger,.filter-trigger)[aria-expanded=true]{outline:2px solid 
 .records-grid th,.records-grid td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle;max-width:270px;overflow-wrap:anywhere}
 .records-grid thead th{
   position:sticky;top:0;z-index:1;background:var(--banner);color:var(--header-ink);
-  white-space:nowrap;font-size:.77rem;font-weight:640;letter-spacing:.01em;padding-block:var(--space-md);
+  white-space:nowrap;font-size:.71rem;font-weight:700;letter-spacing:.035em;text-transform:uppercase;padding-block:var(--space-md);
   --green:var(--banner-accent);--muted:var(--banner-muted);--focus:var(--header-ink);
   --pill:var(--header-hover);--pill-text:var(--banner-accent)
 }
@@ -596,7 +611,7 @@ button:is(.multi-trigger,.filter-trigger)[aria-expanded=true]{outline:2px solid 
 .records-grid button{background:transparent;color:inherit;border:0;padding:0;border-radius:5px;font-size:inherit;text-align:left}
 .records-grid .record-link{justify-content:flex-start;color:var(--ink);line-height:1.35;min-width:102px;overflow-wrap:anywhere;font-weight:680}
 .records-grid button:hover:enabled{background:transparent;color:var(--green)}
-.records-grid th button{font-weight:660}
+.records-grid thead th button{font-weight:inherit;letter-spacing:inherit;text-transform:inherit}
 /* The column label changes direction. The adjacent control adds or
    removes a priority, including on devices without a Shift key. */
 .record-table .records-grid th:has(.sort-controls){padding-block:6px}
@@ -735,11 +750,9 @@ dialog.record-note{padding:0;width:min(94vw,560px)}
 .record-table th[data-column="name"]{width:145px}
 .record-table th[data-column="due"]{width:146px}
 .record-table :is([data-register="beneficiary"],[data-register="donor"]) th[data-column="due"]{width:162px}
-@media(pointer:coarse){
-  .record-table .agreement-list th[data-column="due"]{width:190px}
-}
 .record-table th[data-column="contact"]{width:170px}
 .record-table th[data-column="count"]{width:80px}
+.record-table [data-register="donor"] th[data-column="period"]{width:132px}
 .record-table th[data-column="donated"]{width:116px}
 .record-table th[data-column="contractEnd"]{width:110px}
 .record-table th[data-column="end"]{width:130px}
@@ -763,9 +776,27 @@ dialog.record-note{padding:0;width:min(94vw,560px)}
 .record-table th[data-column="organization"]{width:190px}
 .record-table :is([data-register="partner"],[data-register="manager"],[data-register="city"]) th[data-column="name"]{width:199px}
 .record-table [data-register="campaign"] th[data-column="name"]{width:220px}
+.record-table [data-register="campaign"] th[data-column="donated"]{width:138px}
 .record-table [data-register="campaign"] th:is([data-column="payments"],[data-column="donations"]){width:136px}
 .record-table [data-register="campaign"] th[data-column="start"]{width:130px}
 .record-table [data-register="campaign"] th[data-column="status"]{width:120px}
+/* Allow for the larger touch targets beside uppercase sorting labels. */
+@media(min-width:741px) and (pointer:coarse){
+  .record-table .agreement-list th[data-column="due"]{width:190px}
+  .record-table .agreement-list th[data-column="name"]{width:170px}
+  .record-table .agreement-list th:is([data-column="age"],[data-column="household"]){width:132px}
+  .record-table .agreement-list th[data-column="contractEnd"],
+  .record-table [data-register="beneficiary"] th[data-column="end"],
+  .record-table [data-register="report"] th[data-column="share"]{width:126px}
+  .record-table [data-register="donor"] th[data-column="period"],
+  .record-table [data-register="beneficiary"] th[data-column="status"]{width:146px}
+  .record-table [data-register="donor"] th[data-column="count"]{width:104px}
+  .record-table [data-register="report"] th[data-column="primary"]{width:154px}
+}
+@media(pointer:coarse){
+  .record-table th[data-column="linked"]{width:146px}
+  .record-table [data-register="campaign"] th[data-column="donated"]{width:160px}
+}
 .record-table .records-grid .with-note,.record-table .records-grid .record-link{min-width:0;max-width:100%}
 .record-table .records-grid .row-status{white-space:normal;max-width:100%;overflow-wrap:break-word}
 .record-table .records-grid .sort-controls{min-height:2.5em}
@@ -920,13 +951,17 @@ dialog.city-modal{width:min(94vw,560px);max-width:100vw;max-height:96dvh;overflo
   .record-nav .nav-group:nth-of-type(3){flex-basis:100%;height:var(--space-xs)}
   .record-nav .nav-group:is(:nth-of-type(2),:nth-of-type(4)){flex:0 0 1px;height:18px;margin-inline:var(--space-sm);background:var(--border)}
   .record-nav button{font-size:var(--filter-size);padding:7px 9px;gap:6px}
+  /* Reserve enough room for the filtered count in the horizontal navigation. */
+  .nav-count[data-capacity]{display:grid;justify-items:end}
+  .nav-count[data-capacity]::before,.nav-count[data-capacity] span{grid-area:1/1}
+  .nav-count[data-capacity]::before{content:attr(data-capacity);visibility:hidden}
 }
 @media(max-width:1080px){
   .workspace{display:block}
   .ws-side{display:none}
   .inside-org .shell{padding-block:var(--space-lg) 32px}
   .compact-nav{display:flex;align-items:center;gap:var(--space-md);margin:0 0 18px;min-width:0}
-  .compact-nav span{font-size:.81rem;color:var(--muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .compact-nav span{font-size:.81rem;color:var(--muted);overflow-wrap:anywhere;text-wrap:balance}
   .compact-nav .org-back{padding:var(--space-sm)}
   .mobile-views{height:var(--control-height);width:auto;max-width:68%;font-size:.88rem;font-weight:650;padding-left:10px}
   .workspace-head{margin:0 0 var(--space-lg)}
@@ -948,7 +983,7 @@ dialog.city-modal{width:min(94vw,560px);max-width:100vw;max-height:96dvh;overflo
   .record-tools select{max-width:100%}
   .grid-scroll{max-height:66dvh}
   .ws-title{gap:10px}
-  .record-metrics .metric span{font-size:.79rem}
+  .record-metrics .metric span{font-size:.72rem}
   .record-tools :is(input,select){padding-inline:10px}
   .record-tools input.record-search{padding-left:38px}
   .records-grid :is(th,td):first-child{padding-left:14px}
@@ -976,7 +1011,7 @@ dialog.city-modal{width:min(94vw,560px);max-width:100vw;max-height:96dvh;overflo
   .records-grid .record-totals tr :is(th,td){border:0;padding:0;max-width:100%}
   .record-totals th span{position:static}
   .record-totals .total-spacer{display:none}
-  .record-totals td::before{content:attr(data-label);display:block;color:var(--muted);font-weight:600;font-size:var(--secondary-size)}
+  .record-totals td::before{content:attr(data-label);display:block;color:var(--muted);font-weight:600;font-size:var(--secondary-size);text-transform:uppercase}
   .record-totals tr:has(td.numeric~td.numeric) th{flex-basis:100%}
   .record-totals tr:has(td.numeric~td.numeric) td.numeric{flex:1 0 100px;white-space:normal}
   .register-list tbody tr{
@@ -994,7 +1029,7 @@ dialog.city-modal{width:min(94vw,560px);max-width:100vw;max-height:96dvh;overflo
   }
   .register-list tbody tr td[data-label]::before{
     content:attr(data-label);display:block;margin-bottom:var(--space-xs);font-size:.72rem;line-height:1.35;
-    color:var(--muted);font-weight:660
+    color:var(--muted);font-weight:660;text-transform:uppercase;letter-spacing:.035em
   }
   .register-list tbody tr td .row-status{
     display:block;white-space:normal;overflow-wrap:break-word;text-align:left;min-width:0;min-height:0;
@@ -1009,10 +1044,10 @@ dialog.city-modal{width:min(94vw,560px);max-width:100vw;max-height:96dvh;overflo
   .inside-org .bar{padding-bottom:46px}
   .inside-org .frame{width:94%}
   .inside-org .account{gap:7px}
-  .compact-nav{gap:6px;margin-bottom:var(--space-md)}
-  .compact-nav span{font-size:.74rem}
+  .compact-nav{gap:6px;margin-bottom:var(--space-md);flex-wrap:wrap}
+  .compact-nav span{font-size:.74rem;flex-basis:100%}
   .mobile-views{padding-left:7px;font-size:.81rem}
-  .workspace .workspace-head h1{font-size:1.52rem}
+  #app .workspace-head h1{font-size:1.35rem}
   .workspace-head{gap:10px}
   .ws-title{row-gap:2px}
   .record-metrics{gap:var(--space-sm)}
