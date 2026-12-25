@@ -1277,7 +1277,7 @@ button.rf-more{margin-top:var(--space-md)}
 .rf-split-size{align-items:flex-end}
 .rf-split-size .rf-field{flex:auto}
 .rf-split-size button{margin-bottom:3px}
-.rf-splits+.rf-total-wrap{justify-content:flex-end;margin:var(--space-sm) var(--rf-indent) 0}
+.rf-splits+.rf-total-wrap,.rf-pledge-due{justify-content:flex-end;margin:var(--space-sm) var(--rf-indent) 0}
 .rf-question h3{margin-bottom:10px}
 .rf-question .rf-actions{margin-top:var(--space-xl)}
 @media(max-width:560px){
@@ -1684,6 +1684,20 @@ button.rf-note-toggle:hover:enabled{background:none;text-decoration:underline;te
 }
 .rf-profile .rf-receipt>svg,.rf-linked-note svg{height:16px;width:16px;color:var(--muted)}
 .rf-profile .rf-receipt .row-status{grid-column:1/4;font-weight:400}
+.rf-cycle-actions,.rf-cycle-details{display:flex;align-items:center;gap:var(--space-sm)}
+.rf-cycle-actions{margin-left:auto}
+.rf-cycle-actions .rf-add{white-space:nowrap}
+.rf-cycle-details{justify-content:space-between;flex-wrap:wrap;margin:11px var(--rf-indent) 0}
+.rf-sheet .rf-cycle-details .rf-contact{margin:0}
+.rf-sheet .rf-cycle-details .rf-beneficiary-link{padding-inline:0;white-space:nowrap}
+.rf-sheet .rf-cycle-details .rf-beneficiary-link:hover:enabled{text-decoration:underline;text-underline-offset:3px}
+@media(max-width:460px){
+  .rf-cycle-actions .rf-add-kind{display:none}
+  .rf-cycle-actions{gap:0}
+}
+.rf-pledge-review{border-top:1px solid var(--line);padding-top:var(--space-md)}
+.rf-sheet .rf-block>.rf-facts.rf-pledge-review>div{grid-template-columns:minmax(0,1fr) auto}
+.rf-pledge-review dd{text-align:right;font-variant-numeric:tabular-nums}
 .rf-profile .rf-financial .rf-coverage{
   display:flex;align-items:baseline;flex-wrap:wrap;gap:0 6px;line-height:1.5
 }
