@@ -1051,6 +1051,10 @@ dialog.cycle-dialog{
 .cycle-dialog h2{padding:var(--space-xl) var(--cycle-pad) 0}
 .cycle-body{display:flex;flex-direction:column;min-height:0}
 .cycle-body:empty{padding-top:18px}
+/* Reserve the full review area while choosing, even for an empty tab.
+   The flex list absorbs changes in the space needed by the controls. */
+dialog.cycle-dialog:has(.cycle-bar){height:calc(55dvh + 15rem)}
+.cycle-body:has(.cycle-bar){flex:1 0 auto}
 .cycle-dates,.cycle-bar,.cycle-tabs,.cycle-foot,.cycle-verify{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 .cycle-dates{margin:7px var(--cycle-pad) 0;color:var(--muted);font-size:.94rem;line-height:1.5;font-weight:570}
 .cycle-dates span{color:var(--muted)}
@@ -1061,11 +1065,12 @@ dialog.cycle-dialog{
 .cycle-tabs{gap:2px;padding:3px;border-radius:10px;background:var(--band);margin-inline-start:auto}
 .cycle-tabs button{flex:1 0 auto;border:0;background:transparent;color:var(--muted);min-height:var(--control-height)}
 .cycle-tabs button:hover:enabled{background:var(--mint)}
-.cycle-tabs button[aria-pressed=true]{background:var(--pill);color:var(--pill-text);box-shadow:0 1px 5px var(--shadow);font-weight:730}
+.cycle-tabs button[aria-pressed=true]{background:var(--pill);color:var(--pill-text);box-shadow:0 1px 5px var(--shadow)}
 .cycle-dialog button:disabled{cursor:default;opacity:.53}
 .cycle-dialog :is(select,input:not([type=checkbox])){width:auto;height:var(--control-height);min-width:0;font-size:var(--filter-size);padding:0 10px}
 .cycle-bar input[type=search]{flex:1 1 160px;max-width:240px}
 .cycle-dialog .grid-scroll{min-height:105px;max-height:55dvh;overflow:auto;overscroll-behavior:contain;border-top:1px solid var(--border)}
+.cycle-dialog .cycle-bar+.grid-scroll{flex-grow:1;height:0;max-height:none}
 @media(min-width:721px){
   .cycle-dialog .grid-scroll{scrollbar-gutter:stable}
   .cycle-dialog .records-grid{table-layout:fixed;min-width:790px;--check-column:54px}
@@ -1095,7 +1100,11 @@ dialog.cycle-dialog{
 .cycle-message{flex:1 1 220px;font-size:.83rem;line-height:1.5;color:var(--muted);font-weight:610;overflow-wrap:anywhere}
 .cycle-foot button{flex:none}
 .cycle-body>:not(.grid-scroll),.cycle-foot,.cycle-dialog h2{flex-shrink:0}
+@media(max-width:470px),(min-width:941px) and (max-width:1100px){
+  .cycle-dialog:has(.cycle-bar) .cycle-message{min-height:2lh;display:flex;align-items:center}
+}
 @media(max-width:940px){
+  dialog.cycle-dialog:has(.cycle-bar){height:100dvh}
   .cycle-tabs{order:-1;flex-basis:100%}
   .cycle-bar input[type=search]{max-width:none}
   .cycle-message{order:-1;flex-basis:100%}
@@ -1139,16 +1148,22 @@ dialog.cycle-dialog{
   .cycle-message{font-size:.78rem}
 }
 @media(max-width:470px){
+  .cycle-tabs button.small{min-height:max(var(--control-height),calc(2 * var(--action-line) + 12px))}
+  /* Keep the last two actions in place as Clear selection appears. */
+  .cycle-foot:has(.bare){display:grid;grid-template-columns:1fr auto auto}
+  .cycle-foot:has(.bare:first-child){grid-template-columns:1fr auto}
+  .cycle-foot .cycle-message{grid-column:1/-1}
+  .cycle-foot .cancel{grid-column:-3;justify-self:end}
   dialog.renewals{width:100vw;max-width:100vw;padding:14px}
   .renew-source{flex:1 1 100%}
   .renew-source select{flex:1}
   .cycle-dialog .cycle-bar input[type=search]{flex-basis:100%}
   .cycle-dialog .cycle-bar .multi-filter{max-width:none}
-  .cycle-dialog .cycle-foot button.bare{padding-inline:3px}
+  .cycle-dialog .cycle-foot button.bare{padding:0 3px;border:0}
 }
 @media(max-height:650px){
   .cycle-body{min-height:auto}
-  .cycle-dialog .grid-scroll{min-height:165px}
+  .cycle-body:not(:has(.cycle-bar)) .grid-scroll{min-height:165px}
 }
 
 /* 5. Record drawers */
