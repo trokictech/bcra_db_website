@@ -423,7 +423,13 @@ html:has(#app.inside-org){scrollbar-gutter:stable}
 .compact-nav{display:none}
 .workspace-head,.ws-title,.ws-buttons,.ws-tool-row,.filter-row,.record-pager,.renew-controls,.selected-bar{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 .workspace-head{justify-content:space-between;gap:var(--space-md);margin:2px 0 var(--space-lg)}
-#app .workspace-head h1{font-size:clamp(1.6rem,2.1vw,1.95rem);line-height:1.28;text-transform:uppercase;letter-spacing:-.015em;font-weight:760}
+/* Reserve the cycle line only for views with summary cards. Both rows
+   can grow for wrapped dates, additional ranges or larger text. */
+.workspace-head:has(~ .record-metrics:not([hidden])){
+  display:grid;grid-template-columns:minmax(0,1fr) auto;
+  grid-template-rows:repeat(2,minmax(var(--control-height),auto));row-gap:var(--space-sm)
+}
+#app .workspace-head h1{font-size:clamp(1.6rem,2.1vw,1.95rem);line-height:1.28;font-variant-caps:small-caps;letter-spacing:.01em;font-weight:730}
 .ws-title{gap:13px}
 .record-tools :is(select,input),.record-pager select,.renew-controls select{
   height:var(--control-height);font-size:var(--filter-size);padding:0 10px;width:auto;max-width:100%
@@ -546,6 +552,40 @@ button:is(.multi-trigger,.filter-trigger)[aria-expanded=true]{outline:2px solid 
   content:"";height:20px;width:1px;background:var(--strong-border);margin-inline:5px;flex:none
 }
 .register-filters>.clear-filters{margin-inline-start:5px}
+/* The summary views have three to six filters plus the action group.
+   Let search fill the unused columns without changing keyboard order. */
+@container register (max-width:1160px){
+  .record-metrics:not([hidden])~.data-panel .ws-tool-row{
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(178px,1fr);gap:6px
+  }
+  .record-metrics:not([hidden])~.data-panel .ws-tool-row:has(.register-filters>.clear-filters){
+    grid-template-columns:repeat(3,minmax(0,1fr)) var(--control-height)
+  }
+  .record-metrics:not([hidden])~.data-panel .register-filters{display:contents}
+  .record-metrics:not([hidden])~.data-panel .register-filters>.multi-filter{width:100%;min-width:0}
+  .record-metrics:not([hidden])~.data-panel .register-filters>.clear-filters{margin:0}
+  .record-metrics:not([hidden])~.data-panel .ws-search{max-width:none}
+  .ws-query{grid-column:1/-1}
+  .ws-query:has(+ .register-filters>:last-child:nth-child(5)){grid-column:span 3}
+  .ws-query:has(+ .register-filters>:last-child:nth-child(6)){grid-column:span 2}
+  .ws-query:has(+ .register-filters>:last-child:nth-child(7)){grid-column:span 1}
+  .register-filters .filter-trigger{width:auto}
+  .filter-actions::before{display:none}
+}
+@container register (max-width:640px){
+  .record-metrics:not([hidden])~.data-panel .ws-tool-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .record-metrics:not([hidden])~.data-panel .ws-tool-row:has(.register-filters>.clear-filters){
+    grid-template-columns:minmax(0,1fr) var(--control-height)
+  }
+  .ws-query:has(+ .register-filters>:last-child:nth-child(5)){grid-column:span 2}
+  .register-filters:has(>:last-child:nth-child(4))>.multi-filter:nth-child(-n+2),
+  .register-filters:has(>:last-child:nth-child(5))>.filter-actions{grid-column:1/-1}
+  .register-filters .filter-actions{min-width:0}
+  .record-tools .register-filters .filter-trigger{flex:1 1 0;min-width:0;white-space:normal;line-height:1.1;padding:3px}
+}
+@container register (max-width:360px){
+  .record-tools .register-filters :is(.multi-trigger,.filter-trigger){padding-inline:3px;gap:3px;font-size:10px}
+}
 .dates-filter{
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;
   width:min(356px,100% - 16px);padding:14px;z-index:4
@@ -574,7 +614,7 @@ button:is(.multi-trigger,.filter-trigger)[aria-expanded=true]{outline:2px solid 
 .ws-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;padding:0}
 .key-periods,.cycle-pair{display:flex;align-items:center;justify-content:flex-end;gap:var(--space-md)}
 .key-periods{
-  flex:0 0 100%;flex-wrap:wrap;row-gap:var(--space-sm);color:var(--muted);
+  grid-column:1/-1;grid-row:2;flex-wrap:wrap;row-gap:var(--space-sm);color:var(--muted);
   font-size:var(--filter-size);line-height:1.4;font-variant-numeric:tabular-nums
 }
 .cycle-pair>svg{width:var(--control-icon);height:var(--control-icon)}
@@ -585,12 +625,32 @@ button:is(.multi-trigger,.filter-trigger)[aria-expanded=true]{outline:2px solid 
 @container register (max-width:740px){
   .key-periods{font-size:var(--secondary-size)}
   .key-period{display:grid;gap:2px}
+  .workspace-head:has(~ .record-metrics:not([hidden])){
+    grid-template-rows:minmax(var(--control-height),auto) minmax(max(var(--control-height),38px),auto)
+  }
+}
+@container register (max-width:550px){
+  /* Give the title and count the full width. Stack the two dates beside
+     the actions, keeping rollover directly below the primary action. */
+  .workspace-head:has(~ .record-metrics:not([hidden])){
+    grid-template-rows:auto repeat(2,minmax(max(var(--control-height),38px),auto));
+    gap:var(--space-xs) var(--space-sm)
+  }
+  .workspace-head:has(~ .record-metrics:not([hidden])) .ws-title{grid-column:1/-1;margin-bottom:var(--space-xs)}
+  .workspace-head:has(~ .record-metrics:not([hidden])) .main-actions{grid-column:2;grid-row:2}
+  .key-periods{display:contents}
+  .cycle-pair{grid-column:1;grid-row:2/4;display:grid;justify-content:start;gap:var(--space-xs)}
+  .cycle-pair>svg{display:none}
+  .key-periods>button{grid-column:2;grid-row:3;justify-self:end}
+  .key-periods>.selected-period{grid-column:1/-1}
 }
 @container register (max-width:360px){
-  .cycle-pair{display:contents}
-  .key-periods{flex-direction:column;align-items:flex-end;gap:var(--space-xs)}
-  .key-period{display:flex;gap:var(--space-sm)}
-  .cycle-pair>svg{display:none}
+  /* Keep the longest title beside a four-digit filtered count. */
+  #app .workspace-head .ws-title h1{font-size:min(1.35rem,6.5cqi)}
+  .workspace-head .ws-title{gap:6px}
+  .ws-count-slot:before,.ws-count-slot .ws-count{font-size:.75rem;padding-inline:6px}
+  .key-period{font-size:.68rem}
+  .workspace-head :is(.main-actions,.key-periods) button{gap:4px;padding-inline:6px;font-size:10px}
 }
 .export-review h2{font-size:var(--title-size)}
 .export-review p{margin-top:var(--space-md);font-size:.9rem;color:var(--ink)}
