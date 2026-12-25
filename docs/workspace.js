@@ -1,8 +1,8 @@
 import {icon as symbol} from './icons.js?v=financial1'
 import {openAssignments} from './assignments.js?v=financial1'
-import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=pledgePay1'
+import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=paymentSteps1'
 import {records,reviewLegacy,directoryRecords,assignCities} from './connection.js?v=cycles5'
-import {openRecord,contractLabels,contractFlags,contractBand} from './record-forms.js?v=pledgePay1'
+import {openRecord,contractLabels,contractFlags,contractBand} from './record-forms.js?v=paymentSteps1'
 import {tables,labels,ageLimits,sum,localDay,anniversary,summarize,dateShortcuts,cycleLabel,hasNotes,changeProgram,choicesOf,selection,programContext,filterCounts,filterRows,sortRows,share,csv} from './ledger.js?v=financial1'
 import {multiFilter,attachPanel} from './filters.js?v=financial1'
 import {renewalReview,rolloverReview} from './renewals.js?v=financial1'
@@ -11,8 +11,8 @@ const views={
   sponsorship:['Sponsorships','New sponsorship','name program primary secondary start end period total paid due status','end',-1],
   donor:['Donors','New donor','name legacy city email phone count total paid due payment donated','name',1],
   beneficiary:['Beneficiaries','New beneficiary','name program legacy city age end primary status total paid due payment','name',1],
-  payment:['Sponsorship payments','Record payment','name start campaign recipient program cycle reference status paid','start',-1],
-  donation:['One-time donations','Record donation','name start campaign recipient program paid','start',-1],
+  payment:['Sponsorship payments','Enter payment','name start campaign recipient program cycle reference status paid','start',-1],
+  donation:['One-time donations','Enter donation','name start campaign recipient program paid','start',-1],
   report:['Pledge report','','primary role name program start end period total share paid due status','end',-1],
   review:['Legacy review','','name primary role start end total last_payment reason','end',-1],
   ...directoryViews
@@ -752,11 +752,11 @@ export function mountWorkspace(root,org,back){
       controls.append(dropdown('contract','All contracts',contractChoices(cycles),detail))
       updateAgeField()
     }
-    if(canAdd(type))primary.append(iconButton(views[type][1],'plus','primary',()=>{
+    if(canAdd(type))primary.append(iconButton(views[type][1],financialView(type)?type:'plus','primary',()=>{
       const {single}=programContext(s.program)
       open(type,null,single&&!financialView(type)?{program:single}:{})
     }))
-    if(type==='report'&&payments)primary.append(iconButton('Record payment','plus','primary',()=>open('payment')))
+    if(type==='report'&&payments)primary.append(iconButton(views.payment[1],'payment','primary',()=>open('payment')))
     if(financialView(type))datesRow.append(dateFilter('dates').field)
     if(type==='beneficiary'){
       for(const [kind,label] of [['city','All cities'],['manager','All managers'],['partner','All local organizations']]){

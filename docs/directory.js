@@ -1,6 +1,6 @@
 import {icon as symbol} from './icons.js?v=financial1'
 import {openAssignments,cityTags} from './assignments.js?v=financial1'
-import {confirmDiscard,drawerTrail,editSlots,profileNote} from './record-forms.js?v=pledgePay1'
+import {confirmDiscard,drawerTrail,editSlots,profileNote} from './record-forms.js?v=paymentSteps1'
 import {labels,localDay,phase} from './ledger.js?v=financial1'
 
 /* Shared directory data is scoped to the open organization. A manager is

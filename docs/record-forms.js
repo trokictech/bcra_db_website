@@ -355,7 +355,7 @@ function openSheet(ctx,type,title,mode,viewId,defaults){
   form.method='post'
   form.onsubmit=e=>e.preventDefault()
   dialog.append(form)
-  let dirty=false, busy=false, reviewing=false, cancelCurrent=null
+  let dirty=false, busy=false, cancelCurrent=null
   function dismiss(){
     dialog.close()
     dialog.remove()
@@ -413,8 +413,7 @@ function openSheet(ctx,type,title,mode,viewId,defaults){
   }
   function bind(label,read,review,back,editor){
     const cancel=btn('Cancel',null,'cancel')
-    const reviewLabel=type==='payment'?'Review payment':'Review donation'
-    const submit=node('button','primary',review?reviewLabel:label)
+    const submit=node('button','primary',review?'Review':label)
     submit.type='submit'
     form.className='rf-shell rf-editing'
     head.replaceChildren(headingArea,node('div','rf-actions',cancel,submit))
@@ -423,36 +422,40 @@ function openSheet(ctx,type,title,mode,viewId,defaults){
     if(screen){
       screen.hidden=true
       body.after(screen)
+      /* The second click of a double-click on Review must not save the draft. */
+      submit.onclick=e=>{if(reviewed&&e.detail>1)e.preventDefault()}
     }
-    let lastRequest='',key,editScroll=0
+    let lastRequest='',key,editScroll=0,reviewed=null
     function edit(){
-      reviewing=false
+      reviewed=null
       screen.hidden=true
       body.hidden=false
-      submit.textContent=reviewLabel
+      heading.textContent=title
+      submit.textContent='Review'
       cancel.textContent='Cancel'
       feedback.textContent=''
       body.scrollTop=editScroll
-      submit.focus({preventScroll:true})
+      heading.focus({preventScroll:true})
     }
-    cancelCurrent=()=>editor?protect(editor.clear):reviewing?edit():leave(resume)
+    cancelCurrent=()=>editor?protect(editor.clear):reviewed?edit():leave(resume)
     cancel.onclick=cancelOrClose
     form.onsubmit=async e=>{
       e.preventDefault()
       if(busy)return
       feedback.textContent=''
       try{
-        const payload=read()
-        if(review&&!reviewing){
+        const payload=reviewed||read()
+        if(review&&!reviewed){
           editScroll=body.scrollTop
           screen.replaceChildren(review(payload))
           screen.hidden=false
           screen.scrollTop=0
           body.hidden=true
-          reviewing=true
+          reviewed=payload
+          heading.textContent='Review '+type
           submit.textContent=label
-          cancel.textContent='Back to edit'
-          cancel.focus()
+          cancel.textContent='Edit '+type
+          heading.focus({preventScroll:true})
           return
         }
         const request=JSON.stringify(payload)
@@ -1325,7 +1328,7 @@ function profile(c,s,type,record,defaults){
       button.setAttribute('aria-label',label)
       button.replaceChildren(node('span','','Add',node('span','rf-add-kind',' sponsorship')))
     }
-    button.prepend(icon('plus'))
+    button.prepend(icon(t==='sponsorship'?'plus':t))
     return button
   }
   const donorLink=id=>btn(donor.get(id)?.display_name||'Unknown donor',()=>go('donor',id),'rf-related')
@@ -1349,8 +1352,8 @@ function profile(c,s,type,record,defaults){
     body.append(cycleHistory(c,s,promises,canEdit&&shortcut('Add sponsorship','sponsorship',{donor_id:record.id}),
       'No sponsorships for this donor.'))
     body.append(receiptHistory(c,s,'payment',receipts.payment,
-      canPay&&pledges.some(p=>balance(p)>0)&&shortcut('Record payment','payment',{donor_id:record.id})),
-      receiptHistory(c,s,'donation',receipts.donation,canPay&&shortcut('Record donation','donation',{donor_id:record.id})))
+      canPay&&pledges.some(p=>balance(p)>0)&&shortcut('Enter payment','payment',{donor_id:record.id})),
+      receiptHistory(c,s,'donation',receipts.donation,canPay&&shortcut('Enter donation','donation',{donor_id:record.id})))
   }else if(type==='beneficiary'){
     const contracts=c.contractsFor(record.id)
     const active=currentContract(contracts,today)
@@ -1403,8 +1406,8 @@ function profile(c,s,type,record,defaults){
       const payments=receipts.map(a=>({amount_minor:a.amount_minor,donation:gift.get(a.donation_id)})).sort((a,b)=>b.donation.received_on.localeCompare(a.donation.received_on))
       const role=p.donor_id===record.primary_donor_id?'Primary sponsor':'Co-sponsor'
       const due=balance(p),person=donor.get(p.donor_id)
-      const pay=canPay&&due>0&&shortcut('Record payment','payment',{donor_id:p.donor_id,pledge_id:p.id})
-      if(pay)pay.setAttribute('aria-label',together('Record payment',role,person?.display_name,money(due)+' due'))
+      const pay=canPay&&due>0&&shortcut('Enter payment','payment',{donor_id:p.donor_id,pledge_id:p.id})
+      if(pay)pay.setAttribute('aria-label',together('Enter payment',role,person?.display_name,money(due)+' due'))
       const part=node('section','rf-block rf-financial',sectionTitle(role,pay),
         financialFacts([['Name',donorLink(p.donor_id)],['Pledged on',p.made_on?dateText(p.made_on):null],
           ['Campaign',campaign.get(p.campaign_id)?.name],['Transaction ID',p.legacy_transid]]),
@@ -1752,7 +1755,7 @@ function pledgePayment(c,s,opts){
   s.body.append(block('Sponsorship',financialFacts(details)),
     block('Payment details',pair(date,value),
       node('div','rf-total-wrap rf-pledge-due',node('span','','Outstanding'),node('strong','rf-total',c.money(due)))))
-  s.bind('Record payment',()=>{
+  s.bind('Save payment',()=>{
     if(!date.value||date.value>c.today||phase(campaign.start_on,campaign.end_on,date.value)!=='Active')
       invalid(date,'Enter a receipt date within the campaign dates, up to today.')
     const amount_minor=asMinor(value)
@@ -1762,8 +1765,8 @@ function pledgePayment(c,s,opts){
     const summary=facts([['Received on',dateText(payload.received_on)],['Payment',c.money(payload.amount_minor)],
       ['Balance after payment',c.money(due-payload.amount_minor)]])
     summary.className+=' rf-pledge-review'
-    return block('Review payment',financialFacts(details),summary,
-      node('p','rf-caution','Check these details before saving. Recorded payments cannot be edited.'))
+    return block('Sponsorship',financialFacts(details),summary,
+      node('p','rf-caution','You can’t edit this payment after saving it.'))
   })
 }
 
@@ -1913,7 +1916,7 @@ function donationForm(c,s,opts,kind){
   s.body.append(block(payment?'Payment details':'Donation details',donor,date),
     node('section','rf-block rf-allocation',sectionTitle(payment?'Sponsorship':'Allocation',split),lines,
       node('div','rf-total-wrap',node('span','','Total'),due)))
-  s.bind('Record '+kind,()=>{
+  s.bind('Save '+kind,()=>{
     const donor_id=donor.selectedID()
     const seen=new Set()
     const allocations=rows.map(({target,recipient,value})=>{
@@ -1937,14 +1940,14 @@ function donationForm(c,s,opts,kind){
     if(!Number.isSafeInteger(amount_minor)||amount_minor>999999999999999)throw Error('The total exceeds the supported range.')
     return {kind,donor_id,received_on:date.value,amount_minor,...(allocations.length===1?allocations[0]:{allocations})}
   },payload=>{
-    const review=block('Review '+kind,facts([['Donor',c.donor.get(payload.donor_id)?.display_name],
+    const review=block(payment?'Payment summary':'Donation summary',facts([['Donor',c.donor.get(payload.donor_id)?.display_name],
       ['Date',dateText(payload.received_on)],['Total',c.money(payload.amount_minor)]]))
     for(const a of payload.allocations||[payload]){
       const p=c.pledge.get(a.pledge_id)
       const detail=p?pledgeLabel(p):c.ward.get(a.beneficiary_id)?.display_name||'Campaign gift'
       review.append(row(c.campaign.get(a.campaign_id)?.name,detail,c.money(a.amount_minor)))
     }
-    review.append(node('p','rf-caution','Check these details before saving. Recorded '+kind+'s cannot be edited.'))
+    review.append(node('p','rf-caution','You can’t edit this '+kind+' after saving it.'))
     return review
   })
 }
@@ -1960,7 +1963,7 @@ export function openRecord(ctx,type,id=null,defaults={}){
   const financial=type==='donation'||type==='payment'
   const show=r&&type!=='promote'&&(isProfile||!defaults.edit)
   const title=show?(r.display_name||(financial?c.money(r.amount_minor):c.ward.get(r.beneficiary_id)?.display_name)):
-    type==='promote'?'Promote to student':financial?'Record '+type:
+    type==='promote'?'Promote to student':financial?'Enter '+type:
     type==='sponsorship'&&defaults.renew_id?'Renew sponsorship':(id?'Edit ':'Add ')+names[type].toLowerCase()
   const program=show&&type==='beneficiary'?currentContract(c.contractsFor(id),c.today)?.program||r.legacy_program:
     show&&type==='sponsorship'?c.contract.get(r.enrollment_id)?.program:null
