@@ -26,8 +26,8 @@
   --amber:#d69921;--orange:#d96d19;--blue:#2f5aaa;
   --warning:#88500b;--warning-bg:#fff2d5;--info:#215488;--info-bg:#e9f1fc;
   --shadow:rgba(22,24,33,.09);--scrim:rgba(4,5,9,.35);
-  /* BCRA's lily gold doubles as the dark accent. The three original
-     colours mark totals on white and form the figures on dark cards.
+  /* Gold, mint and coral mark totals on white. The dark theme uses
+     a softer gold for its accents and pledged amounts.
      Pale cards use deeper shades for readable text. */
   --bcra-gold:#fad288;--paid-mint:#69ddb0;--balance-coral:#ff898e;
   --hero-pledged:#875a0f;--hero-paid:#08764f;--hero-due:#bf343d;
@@ -48,6 +48,7 @@
   background:var(--paper);accent-color:var(--accent)
 }
 :root[data-theme=dark]{
+  --bcra-gold:#ffdfa3;
   --header:#151722;--header-ink:#fafbff;--gold:var(--bcra-gold);--cover-caption:#ced1de;
   --tile:#202332;--banner:#2a2e40;--banner-edge:#343848;
   --banner-muted:#c7cad8;--banner-accent:var(--bcra-gold);--banner-warning:#ffca75;
