@@ -26,16 +26,16 @@
   --amber:#d69921;--orange:#d96d19;--blue:#2f5aaa;
   --warning:#88500b;--warning-bg:#fff2d5;--info:#215488;--info-bg:#e9f1fc;
   --shadow:rgba(22,24,33,.09);--scrim:rgba(4,5,9,.35);
-  /* Gold, mint and coral mark totals on white. The dark theme uses
-     a softer gold for its accents and pledged amounts.
-     Pale cards use deeper shades for readable text. */
+  /* Summary cards stay pale in both themes. Keep the darker figures
+     separate from the gold, mint and coral markers on table totals. */
   --bcra-gold:#fad288;--paid-mint:#69ddb0;--balance-coral:#ff898e;
-  --hero-pledged:#875a0f;--hero-paid:#08764f;--hero-due:#bf343d;
-  /* Light banners. The same roles feed the shell, totals, table headings
+  --tile:var(--soft);--hero-label:#35445b;
+  --hero-pledged:#875a0f;--hero-paid:#08764f;--hero-due:#bf343d;--hero-unallocated:#935909;
+  /* Light banners. The same roles feed the shell, table headings
      and drawer sections. Use the banner accent only on those backgrounds. */
   --header:#e1f0e9;--header-ink:#143d32;--gold:#17654e;--cover-caption:#375b4e;
-  --tile:#f1f7f4;--banner:#e3efe9;--banner-edge:#d7e6df;
-  --banner-muted:#48685e;--banner-accent:#126848;--banner-warning:#935909;
+  --banner:#e3efe9;--banner-edge:#d7e6df;
+  --banner-muted:#48685e;--banner-accent:#126848;
   --switch-track:#cde3d8;--switch-face:#ffffff;--switch-ink:#15583f;
   --switch-dot-track:#bdd5c9;
   --header-border:color-mix(in srgb,var(--header-ink) 22%,transparent);
@@ -48,14 +48,13 @@
   background:var(--paper);accent-color:var(--accent)
 }
 :root[data-theme=dark]{
-  --bcra-gold:#ffdfa3;
+  --bcra-gold:#ffe7ba;
   --header:#151722;--header-ink:#fafbff;--gold:var(--bcra-gold);--cover-caption:#ced1de;
-  --tile:#202332;--banner:#2a2e40;--banner-edge:#343848;
-  --banner-muted:#c7cad8;--banner-accent:var(--bcra-gold);--banner-warning:#ffca75;
-  --hero-pledged:var(--bcra-gold);--hero-paid:var(--paid-mint);--hero-due:var(--balance-coral);
-  --switch-track:#303345;--switch-face:var(--banner-accent);--switch-ink:var(--tile);
+  --banner:#2a2e40;--banner-edge:#343848;
+  --banner-muted:#c7cad8;--banner-accent:var(--bcra-gold);
+  --switch-track:#303345;--switch-face:var(--banner-accent);--switch-ink:var(--accent);
   --switch-dot-track:#62677c;
-  --accent:var(--tile);--on-accent:var(--banner-accent);--accent-hover:#35394f;
+  --accent:#202332;--on-accent:var(--banner-accent);--accent-hover:#35394f;
   --green:#363b58;--pine:#292e43;--mint:#f0f1f7;--pill:#e3e6f0;--pill-text:#252a40;
   --focus:#434c7e;
 }
@@ -258,9 +257,12 @@ header{background:var(--header);color:var(--header-ink)}
 .panel h3{font-size:1.15rem}
 .info{margin-top:13px;gap:10px;color:var(--muted);font-size:.89rem}
 .figures{grid-template-columns:repeat(3,minmax(0,1fr))}
-.figures .card{gap:10px;background:var(--tile);color:var(--header-ink);border-color:var(--banner-edge)}
+.figures .card,.record-metrics .metric,.rf-metrics{
+  background:var(--tile);color:var(--ink);border:1px solid var(--border)
+}
+.figures .card{gap:10px}
 .figures strong{font-size:2.32rem;font-weight:530;letter-spacing:-.04em}
-.figures .row{color:var(--banner-muted);font-size:.93rem}
+.figures .row{color:var(--muted);font-size:.93rem}
 .dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:15px}
 dialog{width:min(92vw,502px);border:0;border-radius:var(--radius-dialog);padding:clamp(var(--space-xl),4vw,32px);color:var(--ink);max-height:89svh;box-shadow:0 14px 60px var(--shadow)}
 dialog::backdrop{background:var(--scrim);backdrop-filter:blur(3px)}
@@ -440,7 +442,6 @@ html:has(#app.inside-org){scrollbar-gutter:stable}
 .workspace svg{flex-shrink:0}
 .record-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-md);margin-bottom:14px}
 .record-metrics .metric{
-  background:var(--tile);color:var(--header-ink);border:1px solid var(--banner-edge);
   display:grid;justify-content:stretch;align-content:start;align-items:start;text-align:left;gap:3px;
   padding:var(--space-md) clamp(13px,1.2vw,19px);border-radius:12px
 }
@@ -448,16 +449,16 @@ html:has(#app.inside-org){scrollbar-gutter:stable}
 @supports (grid-template-rows:subgrid){
   .record-metrics .metric{grid-row:span 3;grid-template-rows:subgrid}
 }
-.record-metrics .metric:hover:enabled{background:var(--banner);border-color:var(--header-focus)}
+.record-metrics .metric:hover:enabled{background:var(--band);border-color:var(--strong-border)}
 .metric span,.metric small{display:flex;align-items:center;line-height:1.4;gap:7px}
-.metric span{color:var(--header-ink);font-size:var(--label-size);letter-spacing:var(--action-spacing);font-weight:720;text-transform:uppercase}
-.metric span svg{color:var(--banner-accent);width:16px;height:16px}
+.metric span{color:var(--hero-label);font-size:var(--label-size);letter-spacing:var(--action-spacing);font-weight:720;text-transform:uppercase}
+.metric span svg{color:var(--muted);width:16px;height:16px}
 .metric strong{text-align:right;font-size:clamp(1.25rem,1.84vw,1.86rem);font-weight:730;letter-spacing:-.04em;overflow-wrap:anywhere}
-.metric small{color:var(--banner-muted);font-size:.735rem;font-weight:510}
+.metric small{color:var(--muted);font-size:.735rem;font-weight:510}
 .amount-pledged{--figure:var(--hero-pledged);--mark:var(--bcra-gold)}
 .amount-paid{--figure:var(--hero-paid);--mark:var(--paid-mint)}
 .amount-due{--figure:var(--hero-due);--mark:var(--balance-coral)}
-.amount-unallocated{--figure:var(--banner-warning);--mark:var(--amber)}
+.amount-unallocated{--figure:var(--hero-unallocated);--mark:var(--amber)}
 :is(.metric,.rf-metrics) strong{color:var(--figure,inherit);font-variant-numeric:tabular-nums}
 .data-panel{min-width:0;background:var(--paper);border:1px solid var(--border);border-radius:var(--radius-panel);overflow:hidden}
 .record-tools{padding:14px var(--space-xl)}
@@ -1329,7 +1330,7 @@ dialog.rf-sheet::backdrop{background:var(--scrim);backdrop-filter:blur(3px)}
 .rf-facts>div{display:grid;align-items:baseline;grid-template-columns:minmax(100px,33%) 1fr;gap:10px;font-size:.9rem}
 .rf-facts dd{text-align:left;font-weight:500;white-space:pre-wrap;overflow-wrap:anywhere}
 .rf-facts dt{overflow-wrap:anywhere}
-.rf-metrics{display:flex;flex-wrap:wrap;background:var(--tile);color:var(--header-ink);border:1px solid var(--banner-edge);border-radius:15px;gap:14px;padding:18px var(--space-xl)}
+.rf-metrics{display:flex;flex-wrap:wrap;border-radius:15px;gap:14px;padding:18px var(--space-xl)}
 .rf-metrics>div{flex:1 1 auto;display:grid;gap:var(--space-xs)}
 .rf-metrics span,.rf-total-wrap span{font-size:.78rem;font-weight:550;color:var(--muted)}
 .rf-metrics strong,.rf-total{letter-spacing:-.028em;font-size:clamp(1.04rem,2.6vw,1.24rem);font-weight:680;overflow-wrap:anywhere}
@@ -1507,7 +1508,8 @@ button.rf-note-toggle:hover:enabled{background:none;text-decoration:underline;te
   font-size:var(--label-size);font-weight:var(--label-weight);letter-spacing:.055em;line-height:1.4;
   text-transform:uppercase;color:var(--ink)
 }
-.rf-sheet .rf-metrics{--ink:var(--banner-muted);padding:11px var(--rf-inset);gap:var(--space-xs);border-radius:var(--radius-control)}
+.rf-sheet .rf-metrics{padding:11px var(--rf-inset);gap:var(--space-xs);border-radius:var(--radius-control)}
+.rf-sheet .rf-metrics span{--ink:var(--hero-label)}
 .rf-sheet .rf-metrics>div{gap:3px;flex:1 1 0}
 .rf-sheet .rf-metrics strong{font-size:19px;font-weight:700}
 .rf-sheet .rf-age-row{
