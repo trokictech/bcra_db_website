@@ -429,7 +429,7 @@ html:has(#app.inside-org){scrollbar-gutter:stable}
   display:grid;grid-template-columns:minmax(0,1fr) auto;
   grid-template-rows:repeat(2,minmax(var(--control-height),auto));row-gap:var(--space-sm)
 }
-#app .workspace-head h1{font-size:clamp(1.6rem,2.1vw,1.95rem);line-height:1.28;font-variant-caps:small-caps;letter-spacing:.01em;font-weight:730}
+#app .workspace-head h1{font-size:clamp(1.6rem,2.1vw,1.95rem);line-height:1.28;font-variant-caps:all-small-caps;letter-spacing:.01em;font-weight:730}
 .ws-title{gap:13px}
 .record-tools :is(select,input),.record-pager select,.renew-controls select{
   height:var(--control-height);font-size:var(--filter-size);padding:0 10px;width:auto;max-width:100%
