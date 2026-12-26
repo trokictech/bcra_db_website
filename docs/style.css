@@ -162,8 +162,8 @@ svg{display:block;width:19px;height:19px;flex-shrink:0}
   #exit .exit-label{display:none}
 }
 @media(max-width:660px){
-  .account .theme-pair button span{display:none}
-  .account .theme-pair button{padding-inline:0;width:var(--control-height)}
+  .bar .theme-pair button span{display:none}
+  .bar .theme-pair button{padding-inline:0;width:var(--control-height)}
 }
 @media(max-width:420px){
   .cover .theme-pair button span{display:none}
@@ -174,8 +174,8 @@ svg{display:block;width:19px;height:19px;flex-shrink:0}
   .bar .account{gap:var(--space-xs)}
 }
 @media(pointer:coarse) and (max-width:400px){
-  .bar .brand{gap:0;font-size:0}
-  .bar .brand img{width:38px;height:24px}
+  #app .bar .brand{gap:0;font-size:0}
+  #app .bar .brand img{width:38px;height:24px}
   .account #exit{width:var(--control-height);padding:0}
 }
 .identity p{color:var(--cover-caption);font-size:clamp(.68rem,.89vw,.97rem);font-weight:600;letter-spacing:.13em;text-transform:uppercase}
