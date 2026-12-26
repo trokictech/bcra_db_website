@@ -929,13 +929,23 @@ dialog.record-note{padding:0;width:min(94vw,560px)}
 .records-grid td.cell-action{background:var(--paper)}
 .records-grid tr:is(:hover,:focus-within) td.cell-action{background:var(--soft)}
 .records-grid tr:has(.ac-check:checked) td.cell-action{background:var(--mint)}
-.records-grid .cell-action button:is(.note-peek,.dir-pencil){
+.records-grid .cell-action button:is(.note-peek,.dir-pencil,.edit-lock){
   display:inline-grid;place-items:center;vertical-align:middle;width:var(--size);height:var(--size);border-radius:var(--radius-control)
 }
 .cell-action .note-peek:not(:last-child){margin-right:var(--space-xs)}
 .cell-action:not(.notes-only) .note-peek:last-child{margin-right:calc(var(--size) + var(--space-xs))}
-.records-grid button.dir-pencil{color:var(--muted)}
+.records-grid button:is(.dir-pencil,.edit-lock){color:var(--muted)}
 .dir-pencil svg{width:17px;height:17px}
+.edit-lock svg{width:15px;height:15px}
+.records-grid button.edit-lock:is(:hover,:focus-visible):enabled{background:var(--pill);color:var(--ink)}
+/* Keep the button target stationary. Touch and hybrid devices always show the glyph. */
+@media (hover:hover) and (pointer:fine) and (not (any-pointer:coarse)){
+  .records-grid tr:not(:hover,:focus-within) .cell-action :is(.dir-pencil,.edit-lock) svg{opacity:0}
+  @media (prefers-reduced-motion:no-preference){
+    .records-grid .cell-action :is(.dir-pencil,.edit-lock) svg{transition:transform 130ms ease-out,opacity 130ms ease-out}
+    .records-grid tr:not(:hover,:focus-within) .cell-action :is(.dir-pencil,.edit-lock) svg{transform:translateX(-7px)}
+  }
+}
 .records-grid .dir-pencil:hover:enabled,.records-grid .dir-linked:hover:enabled{background:var(--mint);color:var(--green)}
 .dir-sheet .dir-arrow,.records-grid .dir-arrow,.records-grid .dir-linked{
   font-size:inherit;font-weight:600;text-align:left;padding:0;border:0;justify-content:flex-start;

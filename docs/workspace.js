@@ -171,6 +171,15 @@ function iconButton(label,icon,cls,run){
   b.prepend(symbol(icon))
   return b
 }
+function editRestriction(type,r,sponsors,money){
+  if(type==='sponsorship'){
+    if(r.paid!==0)return ['Sponsorship locked',money(r.paid)+' has been paid. The original terms cannot be changed after a payment.']
+    if(sponsors.length>2)return ['Sponsorship locked','This sponsorship has more than two donors and needs review before editing.']
+  }
+  if(r.archived)return ['Archived record','Open this record and restore it before editing.']
+  if(type==='campaign'&&r.program)return ['Campaign locked','This campaign is managed by the '+labels[r.program]+' sponsorship program.']
+  return null
+}
 /* Give every row a single Notes slot. Keep the owner of each linked note. */
 function recordNotes(type,r,sponsors){
   const notes=[]
@@ -245,7 +254,7 @@ function registerHint(layout){
   }
   function scroll(){
     /* Keyboard focus can scroll a column into view just after opening help. */
-    if(!owner?.matches('.column-help:focus-visible'))return hide()
+    if(!owner?.matches(':is(.column-help,.edit-lock):focus-visible'))return hide()
     const box=owner.getBoundingClientRect()
     const bounds=owner.closest('.grid-scroll').getBoundingClientRect()
     if(box.right<=bounds.left||box.left>=bounds.right||box.bottom<=0||box.top>=window.innerHeight)return hide()
@@ -1252,12 +1261,18 @@ export function mountWorkspace(root,org,back){
         const sponsors=type==='sponsorship'?index.sponsorsByAgreement(r.id):[r]
         const note=noteButton(recordNotes(type,r,sponsors))
         if(note)right.append(note)
-        if(canEdit&&type==='sponsorship'){
-          if(r.paid===0&&sponsors.length<=2)
+        if(canEdit){
+          const restriction=editRestriction(type,r,sponsors,money)
+          if(restriction){
+            const lock=hint.value('Why editing is locked for '+r.name,'edit-lock',restriction)
+            lock.replaceChildren(symbol('lock'))
+            right.append(lock)
+          }else if(type==='sponsorship'){
             right.append(editPencil('Edit sponsorship for '+r.name,()=>open('sponsorship',r.id,{edit:true})))
-        }else if(canEdit&&!r.archived&&!(type==='campaign'&&r.program)){
-          const action=editPencil((directoryKinds[type]?'Edit ':'Edit contact information for ')+r.name,()=>open(type,r.id,directoryKinds[type]?{edit:true}:{inlineEdit:true}))
-          right.append(action)
+          }else{
+            const caption=(directoryKinds[type]?'Edit ':'Edit contact information for ')+r.name
+            right.append(editPencil(caption,()=>open(type,r.id,directoryKinds[type]?{edit:true}:{inlineEdit:true})))
+          }
         }
         tr.append(right)
       }
