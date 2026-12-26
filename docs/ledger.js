@@ -114,6 +114,13 @@ export function enrollmentReview(data,today){
 }
 export const hasNotes=row=>[row.notes,row.primaryNote,row.secondaryNote].some(s=>!!s?.trim())
 
+/* Each donor appears once, even when their sponsorships span several cycles. */
+function donorPeriod(rows){
+  if(rows.some(r=>r.period==='Active'))return 'Active'
+  if(rows.some(r=>r.period==='Upcoming'))return 'Upcoming'
+  return rows.length?'Past':'Never sponsored'
+}
+
 /* A person can have paid and unpaid pledges at the same time. Display the
    overall position, but keep each pledge's status for filtering. */
 function pledgeSummary(rows){
@@ -161,7 +168,7 @@ export function summarize(data,today){
   const donor=data.donors.map(d=>{
     const rows=commitments(d.id),donated=gifts(d.id)
     return {id:d.id,notes:d.notes,name:d.display_name,company:d.company,email:d.email,phone:d.phone,city:d.city,address:d.address,
-      legacy:d.legacy_id,qbid:d.qbid,period:rows.some(r=>r.period==='Active')?'Current sponsor':rows.length?'Past or upcoming':'No sponsorship',
+      legacy:d.legacy_id,qbid:d.qbid,period:donorPeriod(rows),
       contact:d.email||d.phone||'',count:rows.length,...pledgeSummary(rows),donated:sum(donated,'amount_minor'),
       last_payment:donated.map(g=>g.received_on).sort().at(-1),search:unique(rows.map(p=>p.name))}
   })

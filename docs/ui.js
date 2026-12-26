@@ -1,7 +1,7 @@
-import {icon} from './icons.js?v=financial1'
+import {icon} from './icons.js?v=lockFrame1'
 import {openLegacy} from './history.js?v=palette1'
 import {login, logout, call, resume, site, finishInvite, sendInvite} from './connection.js?v=cycles5'
-import {mountWorkspace} from './workspace.js?v=rowHover1'
+import {mountWorkspace} from './workspace.js?v=donorPeriods1'
 
 window.mountAppearance(icon)
 const $ = id => document.getElementById(id)

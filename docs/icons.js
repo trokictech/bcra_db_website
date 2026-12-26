@@ -49,7 +49,8 @@ export function icon(name,doc=document){
   const [glyph,width,height,d]=icons[name]
   const svg=doc.createElementNS('http://www.w3.org/2000/svg','svg')
   const path=doc.createElementNS(svg.namespaceURI,'path')
-  svg.setAttribute('viewBox','0 0 '+width+' '+height)
+  /* The lock shackle reaches y = -32. Leave 16 units of clearance at both ends. */
+  svg.setAttribute('viewBox',glyph==='lock-keyhole'?'0 -48 '+width+' '+(height+64):'0 0 '+width+' '+height)
   svg.setAttribute('data-glyph',glyph)
   svg.setAttribute('aria-hidden','true')
   svg.setAttribute('focusable','false')

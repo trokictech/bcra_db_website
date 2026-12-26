@@ -1,9 +1,9 @@
-import {icon as symbol} from './icons.js?v=financial1'
+import {icon as symbol} from './icons.js?v=lockFrame1'
 import {openAssignments} from './assignments.js?v=financial1'
 import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=rowActions1'
 import {records,reviewLegacy,directoryRecords,assignCities} from './connection.js?v=cycles5'
 import {openRecord,contractLabels,contractFlags,contractBand} from './record-forms.js?v=rowActions1'
-import {tables,labels,ageLimits,sum,localDay,anniversary,summarize,dateShortcuts,cycleLabel,hasNotes,changeProgram,choicesOf,selection,programContext,filterCounts,filterRows,sortRows,share,csv} from './ledger.js?v=rowActions1'
+import {tables,labels,ageLimits,sum,localDay,anniversary,summarize,dateShortcuts,cycleLabel,hasNotes,changeProgram,choicesOf,selection,programContext,filterCounts,filterRows,sortRows,share,csv} from './ledger.js?v=donorPeriods1'
 import {multiFilter,attachPanel} from './filters.js?v=financial1'
 import {renewalReview,rolloverReview} from './renewals.js?v=financial1'
 
@@ -726,7 +726,7 @@ export function mountWorkspace(root,org,back){
       return
     }
     if(['sponsorship','beneficiary','report','review'].includes(type))filter('program','All programs',Object.entries(labels))
-    const categories=type==='review'?['Paid date present','No paid date']:type==='donor'?['Current sponsor','Past or upcoming','No sponsorship']:type==='beneficiary'?
+    const categories=type==='review'?['Paid date present','No paid date']:type==='donor'?['Active','Upcoming','Past','Never sponsored']:type==='beneficiary'?
       ['Sponsored','No current sponsor','Upcoming']:type==='payment'?['Legacy settlement','Pledge payment']:paymentOptions
     if(type==='beneficiary'&&(choicesOf(s.status).includes('Sponsored elsewhere')||index.beneficiary.some(r=>
       r.status==='Sponsored elsewhere'||r.otherContracts?.some(c=>c.status==='Sponsored elsewhere'))))
