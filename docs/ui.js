@@ -176,6 +176,14 @@ async function refresh(note=''){
   }
 }
 const controls=(org)=>directory.site_owner || org.role==='admin'
+function organizationSymbol(org){
+  const name=org.name.trim().replace(/\s+/g,' ').toLowerCase()
+  if(name!=='bosnian canadian relief association' && name!=='bcra')return el('span','symbol',icon('organization'))
+  const logo=el('img')
+  logo.src='./bcra-logo-large.png'
+  logo.alt=''
+  return el('span','symbol',logo)
+}
 function manage(org){
   const actions=el('div','cluster')
   if(controls(org)&&!org.archived)actions.append(button('People','',()=>showPeople(org),'people'))
@@ -196,15 +204,15 @@ function renderDirectory(){
   }
   const cards=el('div','cards')
   for(const org of groups.filter(org=>org.archived===archived)){
-    const top=el('div','row',el('span','symbol',icon('organization')),el('span','tag',archived?'Archived':roles[org.role]))
-    const info=el('div','',top,el('h3','',org.name),el('p','',org.currency+' · '+(archived?'Access suspended':'Organization currency')))
+    const tag=el('span','tag',archived?'Archived':roles[org.role])
+    const info=el('div','',el('h3','',org.name),el('p','',org.currency+' · '+(archived?'Access suspended':'Organization currency')))
     const actions=manage(org)
     if(!archived){
       const open=button('Open','primary',()=>showSummary(org))
       open.append(icon('arrow'))
       actions.prepend(open)
     }
-    cards.append(el('article','card',info,actions))
+    cards.append(el('article','card',organizationSymbol(org),tag,info,actions))
   }
   if(!cards.childElementCount)cards.append(el('p','',archived?'No archived organizations.':'You have no active organizations.'))
   showView(head,tabs,cards)

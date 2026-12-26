@@ -12,19 +12,24 @@
   <script src="./appearance.js?v=glyphs1"></script>
   <link rel="icon" href="./bcra-icon.png" type="image/png" sizes="128x128">
   <link rel="stylesheet" href="./manrope.css?v=cycles5">
-  <link rel="stylesheet" href="./style.css?v=bcraNavy1">
-  <script type="module" src="./ui.js?v=recordCounts1"></script>
+  <link rel="stylesheet" href="./style.css?v=bcraBrand2">
+  <script type="module" src="./ui.js?v=bcraBrand2"></script>
 </head>
 <body>
   <main id="access">
     <div class="cover">
-      <div class="brand"><img src="./bcra-logo.png" width="67" height="40" alt="">BCRA</div>
+      <div class="brand">
+        <picture>
+          <source media="(max-width:740px)" srcset="./bcra-logo.png">
+          <img src="./bcra-logo-large.png" width="885" height="512" alt="">
+        </picture>
+        <span>BCRA</span>
+      </div>
       <div class="appearance"></div>
       <div class="identity">
         <p>Bosnian Canadian Relief Association</p>
         <h1>Donation <em>Manager</em></h1>
       </div>
-      <img src="./bridge.svg" class="landscape" alt="">
     </div>
     <div class="login-pane">
       <section class="login" aria-labelledby="welcome">

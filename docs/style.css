@@ -123,18 +123,13 @@ svg{display:block;width:19px;height:19px;flex-shrink:0}
 /* 3. Access and administration */
 #access{display:grid;grid-template-columns:1fr 1.06fr;min-height:100vh;min-height:100svh}
 .identity h1{font-family:var(--font-brand);font-weight:400}
-.cover{position:relative;isolation:isolate;display:flex;flex-direction:column;overflow:hidden;color:var(--header-ink);background:var(--header);padding:clamp(36px,6vh,86px) clamp(32px,5vw,92px) 0}
+.cover{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(26px,4vh,56px);text-align:center;color:var(--header-ink);background:var(--header);padding:clamp(112px,14vh,160px) 32px}
 .brand{display:flex;align-items:center;gap:var(--space-md);color:var(--header-ink);font-weight:650;font-size:1.37rem;letter-spacing:.08em}
 .brand img{object-fit:contain;flex:none}
-/* Keep the original transparent PNG intact. Back only the two rings
-   on dark headers so the navy shield stays visible. */
-:root[data-theme=dark] .brand img{
-  background:
-    radial-gradient(circle closest-side at 29% 50%,var(--paper) 96%,transparent 100%),
-    radial-gradient(circle closest-side at 71% 50%,var(--paper) 96%,transparent 100%)
-}
-:root[data-theme=dark] .landscape,:root[data-theme=dark] .cards>.card:only-child::before{
-  filter:grayscale(1) brightness(.78);opacity:.66
+.cover .brand img{display:block}
+@media(min-width:741px){
+  .cover .brand img{width:clamp(160px,min(18vw,32vh),340px);height:auto}
+  .cover .brand span{display:none}
 }
 .appearance,.theme-pair{display:inline-flex;align-items:center;flex:none;border-radius:999px}
 .appearance{gap:5px;color:var(--header-ink);background:var(--header)}
@@ -183,11 +178,9 @@ svg{display:block;width:19px;height:19px;flex-shrink:0}
   .bar .brand img{width:38px;height:24px}
   .account #exit{width:var(--control-height);padding:0}
 }
-.identity{margin:auto 0;padding:clamp(36px,8vh,100px) 0 clamp(300px,min(28vw,49vh),650px)}
 .identity p{color:var(--cover-caption);font-size:clamp(.68rem,.89vw,.97rem);font-weight:600;letter-spacing:.13em;text-transform:uppercase}
 .identity h1{font-size:clamp(4.4rem,min(7.35vw,12vh),10rem);line-height:.98;margin-top:22px}
 .identity em{display:block;color:var(--gold);font-weight:400}
-.landscape{position:absolute;bottom:0;left:0;display:block;width:100%;height:auto;max-height:57%;object-fit:cover;object-position:center 48%;z-index:-1;mask-image:linear-gradient(transparent,currentColor 19%)}
 .login-pane{display:grid;justify-items:center;align-items:center;padding:48px clamp(36px,7vw,164px)}
 .login{width:min(100%,425px)}
 .login h2{font-size:clamp(2.35rem,3.6vw,3.35rem);margin-bottom:10px}
@@ -234,19 +227,26 @@ header{background:var(--header);color:var(--header-ink)}
 .card,.panel{padding:clamp(19px,2.5vw,30px);border-color:var(--border);box-shadow:0 5px 17px var(--shadow);border-radius:var(--radius-panel);min-width:0}
 .card{display:flex;flex-direction:column;gap:18px}
 .card h3{font-size:1.32rem;margin:var(--space-xl) 0 9px}
-.symbol{width:45px;height:45px;background:var(--mint);color:var(--green);display:grid;place-items:center;border-radius:13px}
+.symbol{width:45px;height:45px;background:var(--mint);color:var(--green);display:flex;align-items:center;justify-content:center;border-radius:13px}
 .symbol svg{width:23px;height:23px}
+.symbol img{display:block;width:100%;height:auto;object-fit:contain}
 .tag{display:inline-flex;align-items:center;border-radius:6px;padding:var(--space-xs) 9px;background:var(--band);color:var(--muted);font-size:.78rem;font-weight:600}
 .tag.pending{background:var(--warning-bg);color:var(--warning)}
 .card .cluster{margin-top:auto;gap:9px}
 .card .cluster .primary{flex:1}
-.cards>.card:only-child{padding:0;overflow:hidden;display:grid;grid-template-columns:min(32%,355px) 1fr;gap:var(--space-xl) 0}
-.cards>.card:only-child::before{content:"";grid-row:1/3;background:var(--header) url("./bridge.svg") center/cover no-repeat}
-.cards>.card:only-child>div{padding-inline:clamp(24px,3.3vw,42px)}
-.cards>.card:only-child>div:first-child{padding-top:35px}
+.cards>.card{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 1fr auto}
+.cards>.card>.tag{align-self:center}
+.cards>.card>div{grid-column:1/-1}
+.cards>.card h3{margin-top:0}
+.cards>.card:not(:only-child) .symbol:has(img){width:78px;background:none}
+.cards>.card:only-child{--inset:clamp(24px,3.3vw,42px);padding:0;overflow:hidden;grid-template-columns:min(32%,355px) 1fr;gap:0}
+.cards>.card:only-child .symbol{grid-row:1/4;width:100%;height:auto;border-radius:0;background:var(--soft)}
+.cards>.card:only-child .symbol img{width:65%}
+.cards>.card:only-child .symbol svg{width:60px;height:60px}
+.cards>.card:only-child>.tag{justify-self:start;margin:35px var(--inset) 0}
+.cards>.card:only-child>div{grid-column:2;padding-inline:var(--inset)}
 .cards>.card:only-child h3{font-size:clamp(1.2rem,2.4vw,1.72rem);margin-top:var(--space-sm)}
-.cards>.card:only-child .symbol{display:none}
-.cards>.card:only-child .cluster{padding-bottom:35px;margin-top:6px}
+.cards>.card:only-child .cluster{padding-bottom:35px;margin-top:26px}
 .cards>.card:only-child .cluster .primary{flex:0 1 144px}
 .panel{margin-top:var(--space-xl)}
 .panel h3{font-size:1.15rem}
@@ -311,25 +311,22 @@ dt{color:var(--muted)}
 dd{font-weight:600;overflow-wrap:anywhere;margin-left:0;text-align:right}
 @media(max-width:940px){
   .login-pane{padding:32px}
-  .identity p{max-width:260px}
-  .cover{padding:42px 32px 0}
-  .landscape{width:130%;left:-15%}
+  .identity p{max-width:260px;margin-inline:auto}
   .bar .brand span{display:none}
 }
 @media(max-width:740px){
   .cards>.card:only-child{display:flex}
-  .cards>.card:only-child::before{height:144px;background-position:center 64%}
-  .cards>.card:only-child>div:first-child{padding-top:0}
+  .cards>.card:only-child .symbol{height:144px}
+  .cards>.card:only-child .symbol img{width:min(58%,165px)}
+  .cards>.card:only-child>.tag{align-self:flex-start;margin-top:var(--space-xl)}
   .cards>.card:only-child .cluster{padding-bottom:24px}
   .cards>.card:only-child .cluster .primary{flex:auto}
   .cards .card .cluster button{flex:auto;padding-inline:10px}
   #access{display:flex;flex-direction:column;justify-content:flex-start}
-  .cover{min-height:154px;display:block;padding:26px 6.5vw 30px}
+  .cover{min-height:154px;display:block;text-align:left;padding:26px 6.5vw 30px}
   .identity{margin:22px 0 0;padding:0}
   .identity h1{font-size:clamp(2.3rem,8vw,3.1rem);margin:0}
   .identity p{display:none}
-  .landscape{height:100%;width:auto;left:auto;right:-45px;max-height:none;mask-image:linear-gradient(90deg,transparent,currentColor 56%)}
-  :root[data-theme=light] .landscape{mask-image:linear-gradient(90deg,transparent 18%,currentColor 75%)}
   .brand{font-size:1rem;gap:9px}
   .brand img{width:47px;height:27px}
   .login-pane{padding:32px 6.5vw 38px}
@@ -365,7 +362,6 @@ dd{font-weight:600;overflow-wrap:anywhere;margin-left:0;text-align:right}
 }
 @media(max-width:395px){
   .cards .card .cluster .primary{flex-basis:100%!important}
-  .landscape{right:-75px}
   .identity h1{font-size:2.1rem}
   .figures{grid-template-columns:1fr}
   .figures .card{flex-direction:row;justify-content:space-between;padding:14px 18px}
