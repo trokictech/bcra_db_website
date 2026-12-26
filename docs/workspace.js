@@ -3,9 +3,10 @@ import {openAssignments} from './assignments.js?v=financial1'
 import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=rowActions1'
 import {records,reviewLegacy,directoryRecords,assignCities} from './connection.js?v=cycles5'
 import {openRecord,contractLabels,contractFlags,contractBand} from './record-forms.js?v=rowActions1'
-import {tables,labels,ageLimits,sum,localDay,anniversary,summarize,dateShortcuts,cycleLabel,hasNotes,changeProgram,choicesOf,selection,programContext,filterCounts,filterRows,sortRows,share,csv} from './ledger.js?v=donorPeriods1'
-import {multiFilter,attachPanel} from './filters.js?v=financial1'
-import {renewalReview,rolloverReview} from './renewals.js?v=financial1'
+import {tables,labels,sum,localDay,anniversary,summarize,dateShortcuts,cycleLabel,hasNotes,choicesOf,programContext,filterCounts,filterRows,sortRows,share,csv} from './ledger.js?v=programFilters1'
+import {registerFilters,paymentOptions,selectionCount} from './register-filters.js?v=programFilters1'
+import {multiFilter,attachPanel} from './filters.js?v=programFilters1'
+import {renewalReview,rolloverReview} from './renewals.js?v=programFilters1'
 
 const views={
   sponsorship:['Sponsorships','New sponsorship','name program primary secondary start end period total paid due status','end',-1],
@@ -52,7 +53,6 @@ const visibleColumns={
   donor:'name contact period count total paid due donated',
   payment:'name start recipient program cycle status paid'
 }
-const paymentOptions=['Paid','Partial','Unpaid']
 const prettyDate=new Intl.DateTimeFormat('en-CA',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'})
 const date=value=>value?prettyDate.format(new Date(value+'T00:00:00Z')):'—'
 const dateRange=range=>date(range.start)+' – '+date(range.end)
@@ -68,24 +68,6 @@ function paymentBreakdown(row){
 const expiryText={...contractLabels,expired:'Expired',later:'Ends after 12 months'}
 const ageFlags={approaching:'amber',reached:'red',missing:'amber'}
 const paymentFlags={Partial:'amber',Unpaid:'red'}
-const householdChoices=[['withChildren','With children'],['noChildren','No children'],['unknown','Missing household counts',true]]
-function ageChoices(program,cycles,mixed){
-  const limit=ageLimits[program]
-  const group=mixed?(labels[program]||'Orphan and student')+' age':'Current age'
-  const options=[['approaching',limit?'Age '+(limit-1):'Orphans 17 · Students 23',group],
-    ['reached',limit?limit+' and over':'Orphans 18+ · Students 24+'],['missing','Missing date of birth']]
-  for(const [i,[key]] of cycles.entries())options.push([key+(limit||''),
-    'Turning '+(limit||'18 or 24')+(key==='current'?' this cycle':' next cycle'),i===0?'Birthdays':''])
-  if(mixed)options.push(...householdChoices.map(([id,name,rule],i)=>[id,name,i===0?'Family':rule]))
-  return options
-}
-function contractChoices(cycles){
-  const expiry=cycles.map(([key,,range])=>[key,expiryText[key],'',dateRange(range)])
-  expiry.push(['year','Ends within 12 months'])
-  expiry[0][2]='Expiry'
-  return [['Active','Active','Status'],['Upcoming','Upcoming'],['Ended','Expired'],
-    ['open','Open-ended'],['Missing','No contract'],...expiry]
-}
 function contractDisplay(r,band){
   const {start,end}=r
   if(band==='missing')return [contractLabels.missing,'']
@@ -502,11 +484,6 @@ export function mountWorkspace(root,org,back){
       today=localDay()
       ranges=dateShortcuts(data.org_cycles,today)
       cycles=ranges.filter(([key])=>key==='current'||key==='next')
-      for(const filters of [state.beneficiary,state.sponsorship,state.report])for(const key of ['current','next']){
-        if(cycles.some(([value])=>value===key))continue
-        filters.contract=selection(choicesOf(filters.contract).filter(value=>value!==key))
-        filters.eligibility=selection(choicesOf(filters.eligibility).filter(value=>!value.startsWith(key)))
-      }
       index={...summarize(data,today),...directoryIndex(data,today)}
       tell(note)
       render()
@@ -609,25 +586,27 @@ export function mountWorkspace(root,org,back){
     renderTools()
     draw()
   }
-  function directoryOptions(kind){
-    const rows=data[directoryKinds[kind].key].slice().sort((a,b)=>Number(!!a.archived)-Number(!!b.archived)||a.name.localeCompare(b.name))
-    const boundary=rows.findIndex(r=>r.archived)
-    return rows.map((r,i)=>[r.id,r.name+(r.archived?' (archived)':''),
-      boundary>0?(i===0?'Active':i===boundary?'Archived':''):''])
-  }
   function renderTools(){
-    const s=state[type],counters=new Map()
+    const s=state[type],counters=new Map(),dependent=new Map()
+    const filters=registerFilters(type,s,index,cycles,expiryText,dateRange)
     toolbar.setAttribute('data-register',type)
-    let ageField
     function update(key,val){
-      s.page=0
+      filters.update(key,val)
       if(key==='program'&&!financialView(type)){
-        changeProgram(s,val)
         const {single}=programContext(s.program)
         s.sort=s.sort.filter(([field])=>!(single&&field==='program')&&field!==(single==='family'?'age':'household'))
         if(!s.sort.length)s.sort=initial(type).sort
-        if(ageField)updateAgeField()
-      }else s[key]=val
+      }
+      /* Rebuild only the affected picker. Keep the open list's focus,
+         search text and scroll position while checkboxes change. */
+      for(const [spec,field] of dependent){
+        if(spec.dependsOn!==key)continue
+        const next=dropdown(spec)
+        const parent=filters.main.includes(spec)?controls:datesRow
+        parent.insertBefore(next,field)
+        field.remove()
+        dependent.set(spec,next)
+      }
       updateButtons()
       draw()
     }
@@ -639,7 +618,7 @@ export function mountWorkspace(root,org,back){
     })
     reset.title='Clear all filters and search'
     reset.setAttribute('aria-label',reset.title)
-    const active=()=>Object.keys(s).filter(k=>!['sort','page','limit'].includes(k)&&s[k]).length
+    const selected=fields=>fields.reduce((n,field)=>n+selectionCount(field,s),0)
     const searchBox=el('div','ws-search',symbol('search'))
     const search=el('input','record-search')
     search.type='search'
@@ -660,12 +639,9 @@ export function mountWorkspace(root,org,back){
     const advancedSlot=el('span','filter-slot',symbol('filter'),advancedBadge)
     advancedSlot.setAttribute('aria-hidden','true')
     showFilters.prepend(advancedSlot)
-    const extraKeys=['city_id','manager_id','local_organization_id','manager','donor_id','beneficiary_id']
-    if(!financialView(type)&&type!=='donor')extraKeys.push('note')
-    const advancedCount=()=>Number(financialView(type)&&!!(s.from||s.to))+extraKeys.reduce((total,key)=>total+choicesOf(s[key]).length,0)
     function updateButtons(){
-      reset.disabled=!active()
-      const n=advancedCount()
+      const n=selected(filters.more)
+      reset.disabled=!s.q&&!n&&!selected(filters.main)
       advancedBadge.hidden=!n
       advancedBadge.textContent=n?String(n):''
       showFilters.setAttribute('data-active',String(!!n))
@@ -676,80 +652,26 @@ export function mountWorkspace(root,org,back){
     }
     /* Change option labels in place so typing, focus and selections survive
        a recount. Each total includes the other filters and all pages. */
-    function dropdown(key,title,options,detail=null){
-      const picker=multiFilter(key,title,options,value=>update(key,value),{detail})
+    function dropdown(spec){
+      const {key,title,options,detail,all,grouped}=spec
+      const nested=detail?{title:detail.label,picker:dateFilter(detail),clear(){
+        for(const field of detail.range)s[field]=''
+      }}:null
+      const picker=multiFilter(key,title,options,value=>update(key,value),{all,grouped,detail:nested})
       const values=['',...options.map(([value])=>value)]
-      counters.set(key,(cache,matched)=>{
+      counters.set(spec,(cache,matched)=>{
         const totals=matched==null?null:filterCounts(index[type],s,key,values,cache)
-        if(totals&&detail?.picker.summary)totals.set('',filterRows(index[type],{
-          ...s,contract:'',contractFrom:'',contractTo:''
-        },cache).length)
+        if(totals&&nested?.picker.summary){
+          const cleared={...s,[key]:''}
+          for(const field of detail.range)cleared[field]=''
+          totals.set('',filterRows(index[type],cleared,cache).length)
+        }
         picker.refresh(s[key],totals,matched)
       })
       return picker.field
     }
-    /* Replace only the dependent picker. Keep the open program list,
-       search term, focus and scroll position intact while boxes change. */
-    function updateAgeField(){
-      counters.delete('eligibility')
-      counters.delete('household')
-      const {single,age,mixed}=programContext(s.program)
-      const options=ageChoices(age,cycles,mixed)
-      const next=single==='family'?dropdown('household','All households',householdChoices):
-        dropdown('eligibility',mixed?'Age / household':'All ages',options)
-      if(ageField){
-        controls.insertBefore(next,ageField)
-        ageField.remove()
-      }else controls.append(next)
-      ageField=next
-    }
-    function filter(key,title,options){
-      const field=dropdown(key,title,options)
-      controls.append(field)
-      return field
-    }
-    const notes=()=>{
-      const owner=financialView(type)?'donor ':type==='beneficiary'?'beneficiary ':''
-      return dropdown('note','All notes',[['yes','Has '+owner+'note'],['no','No '+owner+'note']])
-    }
-    if(directoryKinds[type]){
-      filter('status','All records',type==='campaign'?[['Active','Active'],['Upcoming','Upcoming'],['Ended','Ended']]:[['Active','Active'],['Archived','Archived']])
-      if(type==='city'){
-        filter('manager_id','All managers',directoryOptions('manager'))
-        filter('local_organization_id','All local organizations',directoryOptions('partner'))
-      }
-      if(s.note||index[type].some(hasNotes))controls.append(notes())
-      controls.append(reset)
-      if(profile)primary.append(iconButton(views[type][1],'plus','primary',()=>open(type)))
-      updateButtons()
-      toolbar.replaceChildren(row)
-      return
-    }
-    if(['sponsorship','beneficiary','report','review'].includes(type))filter('program','All programs',Object.entries(labels))
-    const categories=type==='review'?['Paid date present','No paid date']:type==='donor'?['Active','Upcoming','Past','Never sponsored']:type==='beneficiary'?
-      ['Sponsored','No current sponsor','Upcoming']:type==='payment'?['Legacy settlement','Pledge payment']:paymentOptions
-    if(type==='beneficiary'&&(choicesOf(s.status).includes('Sponsored elsewhere')||index.beneficiary.some(r=>
-      r.status==='Sponsored elsewhere'||r.otherContracts?.some(c=>c.status==='Sponsored elsewhere'))))
-      categories.push('Sponsored elsewhere')
-    const caption=type==='payment'?'All payment types':type==='beneficiary'||type==='donor'?'All sponsorships':
-      agreementView(type)?'All payments':'All statuses'
-    if(type!=='donation')filter(type==='donor'?'period':'status',caption,categories.map(x=>[x,x]))
-    if(type==='donor'||type==='beneficiary')filter('payment','All payments',[...paymentOptions.map(x=>[x,x]),['No pledges','No pledges',true]])
-    const links=financialView(type)?index[type].flatMap(r=>r.links):[]
-    if(financialView(type)){
-      const programs=Object.entries(labels)
-      if(type==='donation')programs.push(['unlinked','No program',true])
-      filter('program','All programs',programs)
-      const campaigns=new Map(links.map(a=>[a.campaign_id,a.campaign]))
-      const frequencies=new Map()
-      for(const name of campaigns.values())frequencies.set(name,(frequencies.get(name)||0)+1)
-      const options=[...campaigns].map(([id,name])=>[id,frequencies.get(name)>1?name+' · '+id.slice(0,8):name])
-      filter('campaign_id','All campaigns',options.sort((a,b)=>a[1].localeCompare(b[1])))
-    }
-    function dateFilter(key){
-      const cycle=key==='cycle',contract=key==='contractDates',linked=cycle&&type==='payment'
-      const title=cycle?'All cycles':contract?'Contract dates':'Received dates'
-      const [a,b]=contract?['contractFrom','contractTo']:linked?['cycleFrom','cycleTo']:['from','to']
+    function dateFilter(spec){
+      const {key,title,range:[a,b],calendarOnly,inline,single}=spec
       const from=el('input'),to=el('input')
       from.type=to.type='date'
       from.value=s[a]||''
@@ -758,7 +680,7 @@ export function mountWorkspace(root,org,back){
       to.setAttribute('aria-label','To date')
       const inputs=el('div','custom-range',el('label','','From',from),el('label','','To',to))
       const shortcuts=new Map(ranges.map(([id,label,range])=>[id,{label,...range}]))
-      const options=(type==='donation'?[]:['last','current','next','nextTwo','later'])
+      const options=(calendarOnly?[]:['last','current','next','nextTwo','later'])
         .filter(id=>shortcuts.has(id)).map(id=>[id,shortcuts.get(id).label])
       if(options.length)options[0].push('Cycles')
       options.push(['year',shortcuts.get('year').label,'Calendar years'],['previous',shortcuts.get('previous').label])
@@ -777,57 +699,35 @@ export function mountWorkspace(root,org,back){
       const picker=multiFilter(key,title,options,value=>{
         const range=shortcuts.get(value)
         setRange(range?.start||'',range?.end||'')
-      },{single:true,all:cycle?title:'Any dates',custom:{inputs,first:from,dates,description,inline:contract}})
-      counters.set(key,(cache,matched)=>{
+      },{single,all:key==='cycle'?title:'Any dates',custom:{inputs,first:from,dates,description,inline}})
+      counters.set(spec,(cache,matched)=>{
         if(from.value!==(s[a]||''))from.value=s[a]||''
         if(to.value!==(s[b]||''))to.value=s[b]||''
         const current=ranges.find(([id,,range])=>range.start===s[a]&&range.end===s[b]&&options.some(([key])=>key===id))
         const value=current?.[0]||(s[a]||s[b]?'custom':'')
         const total=(start='',end='')=>filterRows(index[type],{...s,[a]:start,[b]:end},cache).length
-        const totals=new Map(ranges.map(([id,,range])=>[id,total(range.start,range.end)]))
+        const totals=new Map(options.flatMap(([id])=>{
+          const range=shortcuts.get(id)
+          return range?[[id,total(range.start,range.end)]]:[]
+        }))
         totals.set('',total())
         if(value==='custom'&&matched!=null)totals.set(value,matched)
         picker.refresh(value,totals,matched)
       })
       return picker
     }
-    if(agreementView(type)||type==='payment'||type==='review')controls.append(dateFilter('cycle').field)
-    if(type==='report'||type==='review')filter('role','Both roles',[['Primary','Primary'],['Co-sponsor','Co-sponsor']])
-    if(showsContract(type)){
-      const detail={title:'In effect during',picker:dateFilter('contractDates'),clear(){
-        s.contractFrom=s.contractTo=''
-      }}
-      controls.append(dropdown('contract','All contracts',contractChoices(cycles),detail))
-      updateAgeField()
+    for(const [fields,parent] of [[filters.main,controls],[filters.more,datesRow]]){
+      for(const spec of fields){
+        const field=spec.range?dateFilter(spec).field:dropdown(spec)
+        if(spec.dependsOn)dependent.set(spec,field)
+        parent.append(field)
+      }
     }
     if(canAdd(type))primary.append(iconButton(views[type][1],financialView(type)?type:'plus','primary',()=>{
       const {single}=programContext(s.program)
       open(type,null,single&&!financialView(type)?{program:single}:{})
     }))
     if(type==='report'&&payments)primary.append(iconButton(views.payment[1],'payment','primary',()=>open('payment')))
-    if(financialView(type))datesRow.append(dateFilter('dates').field)
-    if(type==='beneficiary'){
-      for(const [kind,label] of [['city','All cities'],['manager','All managers'],['partner','All local organizations']]){
-        const field=directoryKinds[kind].ref
-        datesRow.append(dropdown(field,label,directoryOptions(kind)))
-      }
-    }
-    if(['sponsorship','report'].includes(type)){
-      const managers=[...new Set(index[type].map(r=>r.manager).filter(Boolean))].sort()
-      if(managers.length)datesRow.append(dropdown('manager','All managers',managers.map(x=>[x,x])))
-    }
-    if(['report','review'].includes(type)||financialView(type)){
-      const ids=new Set(index[type].map(r=>r.donor_id))
-      const names=index.donor.filter(d=>ids.has(d.id)).sort((a,b)=>a.name.localeCompare(b.name))
-      datesRow.append(dropdown('donor_id','All donors',names.map(d=>[d.id,d.name+(d.legacy?' · '+d.legacy:'')])))
-    }
-    if(financialView(type)){
-      const ids=new Set(links.map(a=>a.beneficiary_id))
-      const names=index.beneficiary.filter(b=>ids.has(b.id)).sort((a,b)=>a.name.localeCompare(b.name))
-      datesRow.append(dropdown('beneficiary_id','All beneficiaries',names.map(b=>[b.id,b.name+(b.legacy?' · '+b.legacy:'')])))
-    }
-    if(type==='donor'||financialView(type))controls.append(notes())
-    else datesRow.append(notes())
     if(datesRow.childElementCount){
       const panel=attachPanel(showFilters,datesRow,null,()=>datesRow.firstElementChild.firstElementChild)
       datesRow.onkeydown=event=>{
@@ -1242,10 +1142,11 @@ export function mountWorkspace(root,org,back){
               flag='amber'
             }
             detail=parts.join(' · ')
-          }else if(value==='Sponsored elsewhere')detail='On another contract'
-          else if(type==='beneficiary'&&r.sponsorshipEnd){
-            detail=value==='No current sponsor'?'Ended '+date(r.sponsorshipEnd):
-              dateRange({start:r.sponsorshipStart,end:r.sponsorshipEnd})
+          }else if(type==='beneficiary'){
+            if(r.sponsorshipElsewhere)detail='On another contract'
+            else if(value==='Upcoming')detail='Starts '+date(r.sponsorshipStart)
+            else if(value==='Past')detail='Ended '+date(r.sponsorshipEnd)
+            else if(value==='Active')detail=dateRange({start:r.sponsorshipStart,end:r.sponsorshipEnd})
           }
           cell.append(statusLines(value,detail,flag))
         }else if(amounts.has(key)){

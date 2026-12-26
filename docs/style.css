@@ -484,6 +484,7 @@ dd{font-weight:600;overflow-wrap:anywhere;margin-left:0;text-align:right}
 .register-filters .multi-filter{flex:none}
 /* The program can swap Age for Household or a combined menu in place. */
 .register-filters :is([data-filter="eligibility"],[data-filter="household"]){width:126px}
+.record-tools .register-filters [data-filter="eligibility"] .multi-trigger{padding-inline:6px;gap:5px}
 .record-tools select,.renew-controls select{max-width:min(245px,100%);padding-inline:10px 5px;color:var(--ink);font-weight:550}
 .multi-filter{width:max-content;max-width:100%;color:var(--ink)}
 .multi-filter .multi-trigger{width:100%;height:var(--control-height);white-space:nowrap}
@@ -539,6 +540,12 @@ button:is(.multi-trigger,.filter-trigger)[aria-expanded=true]{outline:2px solid 
   padding:5px 9px 3px;text-transform:uppercase;color:var(--muted);
   font-size:var(--action-size);letter-spacing:var(--action-spacing);font-weight:var(--action-weight)
 }
+/* Keep the program visible while the age list scrolls on short screens. */
+[data-filter="eligibility"] .multi-group{
+  position:sticky;top:0;background:var(--paper);color:var(--hero-label);z-index:1
+}
+[data-filter="eligibility"] .multi-list{scroll-padding-top:27px}
+[data-filter="eligibility"] .multi-section+.multi-section{border-top-color:var(--strong-border)}
 .multi-detail{flex:none;padding:4px 9px 8px}
 .multi-detail .multi-group{padding:4px 0 6px}
 .multi-detail>.multi-filter{width:100%;min-width:0}

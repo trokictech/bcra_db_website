@@ -1,5 +1,5 @@
 import {icon} from './icons.js?v=financial1'
-import {choicesOf,fold,selection} from './ledger.js?v=financial1'
+import {choicesOf,fold,selection} from './ledger.js?v=programFilters1'
 
 let sequence=0
 const counts=new Intl.NumberFormat('en-CA')
@@ -23,7 +23,7 @@ function element(tag,css,...children){
 /* One picker for registers and the cycle preview. The caller owns
    the selection and counts, including the distinct total for overlapping
    choices. Long directories only build their list when opened. */
-export function multiFilter(key,title,options,change,{single=false,all=title,custom=null,detail=null}={}){
+export function multiFilter(key,title,options,change,{single=false,all=title,custom=null,detail=null,grouped=false}={}){
   const caption=element('span','multi-caption',captions[title]||title)
   const badge=element('span','filter-badge')
   const slot=element('span','filter-slot',icon('down'),badge)
@@ -40,6 +40,13 @@ export function multiFilter(key,title,options,change,{single=false,all=title,cus
   menu.setAttribute('role','group')
   menu.setAttribute('aria-label',title+' options')
   const names=new Map(options)
+  if(grouped){
+    let heading=''
+    for(const [value,label,group] of options){
+      if(group)heading=group
+      if(heading)names.set(value,heading+' · '+label)
+    }
+  }
   const entries=[['',all],...options]
   let selected=[],totals,search,list,empty,items=[],editing=false,summary=''
   function refresh(value,countsByValue,matches){
@@ -91,7 +98,7 @@ export function multiFilter(key,title,options,change,{single=false,all=title,cus
     list=element('div','multi-list')
     empty=element('p','multi-empty','No matching options')
     empty.hidden=true
-    if(!custom&&options.length>=10){
+    if(!custom&&!grouped&&options.length>=10){
       search=element('input','filter-search')
       search.type='search'
       search.placeholder='Find an option…'
@@ -152,7 +159,7 @@ export function multiFilter(key,title,options,change,{single=false,all=title,cus
     menu.replaceChildren()
     items=[]
     search=null
-  },custom||detail?580:440)
+  },grouped?600:custom||detail?580:440)
   field.addEventListener('focusout',event=>{
     if(event.relatedTarget&&!field.contains(event.relatedTarget))close()
   })
