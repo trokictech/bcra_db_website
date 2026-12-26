@@ -25,6 +25,8 @@
   --clear-ink:#b5323d;--clear-bg:#fff2f2;--clear-border:#efbabc;
   --amber:#d69921;--orange:#d96d19;--blue:#2f5aaa;
   --warning:#88500b;--warning-bg:#fff2d5;--info:#215488;--info-bg:#e9f1fc;
+  --note:#b394df;--note-ink:color-mix(in srgb,var(--note) 55%,var(--ink));
+  --note-bg:color-mix(in srgb,var(--note) 16%,var(--paper));
   --shadow:rgba(22,24,33,.09);--scrim:rgba(4,5,9,.35);
   /* Summary cards stay pale in both themes. Keep the darker figures
      separate from the gold, mint and coral markers on table totals. */
@@ -766,15 +768,15 @@ dialog.renewals{width:min(96vw,1080px);padding:24px}
 .records-grid .person-detail{color:var(--muted);font-size:.75rem;margin-top:2px;overflow-wrap:break-word}
 .with-note>span,.records-grid .with-note .record-link{min-width:0;overflow-wrap:anywhere}
 .records-grid button.note-peek{
-  background:transparent;color:var(--warning);flex:none;display:grid;place-items:center;
+  background:transparent;color:var(--note);flex:none;display:grid;place-items:center;
   width:26px;height:26px;border-radius:var(--radius-control);outline-offset:1px
 }
-.records-grid button.note-peek:is(:hover,:focus-visible):enabled{background:var(--warning-bg);color:var(--warning)}
+.records-grid button.note-peek:is(:hover,:focus-visible):enabled{background:var(--note-bg);color:var(--note-ink)}
 .note-peek svg{width:17px;height:17px}
 dialog.record-note{padding:0;width:min(94vw,560px)}
 .note-title{justify-content:space-between;padding:var(--space-lg) var(--space-xl);border-bottom:1px solid var(--border)}
 .note-title h2{font-family:inherit;font-size:1.15rem;font-weight:730;letter-spacing:-.02em}
-.note-title .note-owner{display:block;font-size:.77rem;letter-spacing:0;color:var(--warning);font-weight:650;margin-bottom:3px}
+.note-title .note-owner{display:block;font-size:.77rem;letter-spacing:0;color:var(--note-ink);font-weight:650;margin-bottom:3px}
 .note-title .bare{flex:none;background:var(--soft);color:var(--muted)}
 .record-note p{white-space:pre-wrap;overflow-wrap:anywhere;max-height:60dvh;overflow:auto;
   color:var(--ink);padding:18px 22px 24px;line-height:1.65}
