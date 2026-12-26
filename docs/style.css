@@ -204,7 +204,7 @@ header{background:var(--header);color:var(--header-ink)}
 .frame{width:min(90%,1120px);margin-inline:auto}
 .bar,.account,.row,.cluster,.actions,.info,.tools{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .bar,.row{justify-content:space-between}
-.bar{padding-block:19px}
+.bar{--bar-pad:19px;padding-block:var(--bar-pad)}
 .bar .brand{font-size:1.1rem}
 .bar .brand span{
   font-size:.8125rem;font-weight:600;letter-spacing:.09em;text-transform:uppercase;white-space:nowrap;
@@ -212,6 +212,22 @@ header{background:var(--header);color:var(--header-ink)}
 }
 #identity{display:grid;font-size:.86rem;text-align:right}
 #identity small{color:var(--gold);font-size:.76rem}
+/* Fade through the available space between the two groups. The ends
+   extend to the viewport edges even when the content width is capped. */
+:root[data-theme=dark] header{
+  background:linear-gradient(90deg,var(--tile) 50%,var(--header) 50%) top/100% calc(100% - var(--account-line,0px)) no-repeat var(--header)
+}
+:root[data-theme=dark] .bar{
+  align-items:stretch;flex-wrap:nowrap;gap:0;padding-block:0 var(--account-line,0px)
+}
+:root[data-theme=dark] .bar .brand{flex:none;color:var(--navy);background:var(--tile)}
+:root[data-theme=dark] .bar .brand span{color:var(--hero-label);border-color:var(--strong-border)}
+:root[data-theme=dark] .bar::after{
+  content:"";order:1;flex:1 0 8px;background:linear-gradient(90deg,var(--tile),var(--header))
+}
+:root[data-theme=dark] .bar>:is(.account,.appearance){
+  order:2;min-width:0;padding-block:var(--bar-pad);background:var(--header);border-radius:0
+}
 #exit,#settings{color:var(--header-ink);background:transparent;border-color:var(--header-border)}
 #exit:hover,#settings:hover{background:var(--header-hover);border-color:var(--header-focus)}
 .shell{padding:clamp(32px,6vw,78px) 0 72px}
@@ -351,6 +367,7 @@ dd{font-weight:600;overflow-wrap:anywhere;margin-left:0;text-align:right}
   .group{display:block}
 }
 @media(max-width:560px){
+  #app header{--account-line:36px}
   .role-comparison thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
   .role-comparison tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
   .role-comparison tbody th{grid-column:1/-1;background:var(--soft);font-weight:var(--label-weight)}
@@ -371,13 +388,12 @@ dd{font-weight:600;overflow-wrap:anywhere;margin-left:0;text-align:right}
 /* 4. Workspace and registers */
 #app :is(h1,h2),#modal h2,#confirm-modal h2{font-family:inherit;font-weight:730;letter-spacing:-.035em}
 #app{min-height:100vh}
-html:has(#app.inside-org){scrollbar-gutter:stable}
 #app.inside-org{background:var(--paper)}
 #settings{width:var(--control-height);padding:0}
 .setting-list{margin-top:22px;display:grid;gap:9px}
 .setting-list button{justify-content:flex-start;gap:15px;padding:14px var(--space-lg)}
 .inside-org .frame{width:min(95%,1940px)}
-.inside-org .bar{padding-block:13px}
+.inside-org .bar{--bar-pad:13px}
 .inside-org .shell{padding-block:23px 36px}
 .inside-org .bar .brand{font-weight:780;letter-spacing:.065em;gap:11px}
 .inside-org #identity{font-size:.8rem}

@@ -253,6 +253,26 @@ function showSummary(org){
   showView(root)
   unmount=mountWorkspace(root,org,()=>refresh())
 }
+/* Older browsers lack native closedby="any". Match its outside press
+   and release without treating padding or a drag out as dismissal. */
+function backdropFallback(d){
+  if('closedBy' in d)return
+  let startedOutside=false
+  function outside(e){
+    if(e.target!==d)return false
+    const r=d.getBoundingClientRect()
+    return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom
+  }
+  d.onpointerdown=e=>{startedOutside=e.button===0&&outside(e)}
+  d.onpointercancel=()=>{startedOutside=false}
+  d.onclick=e=>{
+    const dismiss=startedOutside&&outside(e)
+    startedOutside=false
+    if(!dismiss || d.getAttribute('aria-busy')==='true')return
+    if(d.requestClose)d.requestClose()
+    else d.close()
+  }
+}
 function openDialog(title,org=null,d=modal){
   const close=button('','bare',()=>d.close(),'close')
   close.setAttribute('aria-label','Close')
@@ -265,6 +285,7 @@ function openDialog(title,org=null,d=modal){
   d.className=''
   d.replaceChildren(el('div','dialog-head',header,close),body,feedback)
   d.oncancel=e=>{if(d.getAttribute('aria-busy')==='true')e.preventDefault()}
+  backdropFallback(d)
   return {body,feedback,d}
 }
 async function guard(ctx,action){
