@@ -1731,7 +1731,7 @@ function sponsorshipForm(c,s,r,opts){
       if(pledges[0].donor_id===pledges[1].donor_id)invalid(second.person,'Choose a different co-sponsor.')
     }
     return {...versionOf(r),enrollment_id,...period,campaign_id:linked?fixedCampaign.id:campaign.value,pledges}
-  },null,base?()=>c.open('sponsorship',base.id):null)
+  },null,renew?()=>c.open('sponsorship',renew.id):null)
 }
 
 /* A payment opened on a sponsor belongs to that exact pledge, even if

@@ -1,9 +1,9 @@
 import {icon as symbol} from './icons.js?v=financial1'
 import {openAssignments} from './assignments.js?v=financial1'
-import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=paymentSteps1'
+import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirectory,editPencil} from './directory.js?v=rowActions1'
 import {records,reviewLegacy,directoryRecords,assignCities} from './connection.js?v=cycles5'
-import {openRecord,contractLabels,contractFlags,contractBand} from './record-forms.js?v=paymentSteps1'
-import {tables,labels,ageLimits,sum,localDay,anniversary,summarize,dateShortcuts,cycleLabel,hasNotes,changeProgram,choicesOf,selection,programContext,filterCounts,filterRows,sortRows,share,csv} from './ledger.js?v=financial1'
+import {openRecord,contractLabels,contractFlags,contractBand} from './record-forms.js?v=rowActions1'
+import {tables,labels,ageLimits,sum,localDay,anniversary,summarize,dateShortcuts,cycleLabel,hasNotes,changeProgram,choicesOf,selection,programContext,filterCounts,filterRows,sortRows,share,csv} from './ledger.js?v=rowActions1'
 import {multiFilter,attachPanel} from './filters.js?v=financial1'
 import {renewalReview,rolloverReview} from './renewals.js?v=financial1'
 
@@ -171,17 +171,44 @@ function iconButton(label,icon,cls,run){
   b.prepend(symbol(icon))
   return b
 }
-function noteButton(name,note,role=''){
-  const text=note?.trim()
-  if(!text)return null
+/* Give every row a single Notes slot. Keep the owner of each linked note. */
+function recordNotes(type,r,sponsors){
+  const notes=[]
+  function add(name,text,role){
+    if(name&&text?.trim())notes.push({name,text,role})
+  }
+  if(type==='beneficiary'){
+    add(r.name,r.notes,'Beneficiary')
+    add(r.primary,r.latestSponsorNote,'Latest sponsor')
+  }else if(agreementView(type)||type==='review'){
+    add(r.name,r.notes,'Beneficiary')
+    for(const pledge of sponsors){
+      add(pledge.primary,pledge.primaryNote,pledge.role==='Co-sponsor'?'Co-sponsor':'Primary sponsor')
+    }
+  }else add(r.name,r.notes,financialView(type)||type==='donor'?'Donor':'')
+  return notes
+}
+function noteButton(notes){
+  if(!notes.length)return null
+  const {name,role,text}=notes[0]
+  const multiple=notes.length>1
+  const caption=multiple?'Read '+notes.length+' notes for '+notes.map(n=>n.name).join(', '):'Read note for '+name
   const button=iconButton('','note','note-peek',()=>{
     const modal=el('dialog','record-note')
-    modal.setAttribute('aria-label','Note for '+name)
+    modal.setAttribute('aria-label',multiple?'Notes':'Note for '+name)
     const close=iconButton('','close','bare',()=>modal.close())
     close.setAttribute('aria-label','Close note')
-    const heading=el('h2','',name)
-    if(role)heading.prepend(el('small','note-owner',role+' note'))
-    modal.append(el('div','note-title',heading,close),el('p','',note))
+    const heading=el('h2','',multiple?'Notes':name)
+    if(!multiple&&role)heading.prepend(el('small','note-owner',role+' note'))
+    modal.append(el('div','note-title',heading,close))
+    if(multiple){
+      const list=el('div','note-list')
+      for(const entry of notes){
+        const owner=el('h3','',el('small','note-owner',entry.role+' note'),entry.name)
+        list.append(el('section','note-entry',owner,el('p','',entry.text)))
+      }
+      modal.append(list)
+    }else modal.append(el('p','',text))
     modal.onclose=()=>modal.remove()
     modal.onclick=event=>{
       if(event.target!==modal)return
@@ -191,9 +218,9 @@ function noteButton(name,note,role=''){
     document.body.append(modal)
     modal.showModal()
   })
-  button.setAttribute('aria-label','Read note for '+name)
+  button.setAttribute('aria-label',caption)
   button.setAttribute('aria-haspopup','dialog')
-  button.title='Read '+(role?role.toLowerCase()+' ':'')+'note for '+name
+  button.title=multiple?caption:'Read '+(role?role.toLowerCase()+' ':'')+'note for '+name
   return button
 }
 /* Use the same accessible help for column definitions and record dates. */
@@ -988,9 +1015,9 @@ export function mountWorkspace(root,org,back){
     headingCount.textContent=rows.length===index[type].length?count(rows.length):count(rows.length)+' / '+count(index[type].length)
     if(activeNavCount)activeNavCount.textContent=headingCount.textContent
     results.replaceChildren()
-    const singleRecord=!!directoryKinds[type]||type==='donor'||type==='beneficiary'||financialView(type)
-    const canEdit=profile&&singleRecord&&!financialView(type)
-    const showActions=canEdit||(singleRecord&&index[type].some(hasNotes))
+    const canEdit=profile&&(!!directoryKinds[type]||type==='donor'||type==='beneficiary'||type==='sponsorship')
+    const showActions=canEdit||index[type].some(hasNotes)||
+      (type==='beneficiary'&&rows.some(r=>r.latestSponsorNote?.trim()))
     const actionClass=canEdit?'cell-action':'cell-action notes-only'
     const canSelect=type==='city'&&profile
     const eligible=canSelect?rows.filter(r=>!r.archived):[]
@@ -1082,8 +1109,12 @@ export function mountWorkspace(root,org,back){
       if(first===key||details.includes(first))th.setAttribute('aria-sort',dir===1?'ascending':'descending')
       tr.append(th)
     }
-    if(showActions)tr.append(el('th',actionClass,el('span','ws-sr',
-      financialView(type)?'Donor note':type==='campaign'?'Edit':canEdit?'Notes and edit':'Notes')))
+    if(showActions){
+      const title=financialView(type)?'Donor note':type==='campaign'?'Edit':canEdit?'Notes and edit':'Notes'
+      const actions=el('th',actionClass,el('span','ws-sr',title))
+      actions.scope='col'
+      tr.append(actions)
+    }
     grid.append(header)
     const body=el('tbody')
     for(const r of rows.slice(first,first+s.limit)){
@@ -1108,11 +1139,7 @@ export function mountWorkspace(root,org,back){
           cell.setAttribute('data-label',key==='age'&&r.program==='family'?'Household':columnLabel(type,key))
         if(key===cols[0]||key==='primary'||key==='secondary'||key==='name'){
           const label=key===cols[0]?btn(value||'View record','record-link',details):el('span','',value||'—')
-          const text=type==='beneficiary'&&key==='primary'?r.latestSponsorNote:
-            singleRecord?null:key==='name'?r.notes:key==='primary'?r.primaryNote:r.secondaryNote
-          const note=value&&noteButton(value,text,key==='name'?'Beneficiary':key==='secondary'?'Co-sponsor':'Donor')
-          if(note)cell.append(el('div','with-note',label,note))
-          else cell.append(label)
+          cell.append(label)
           if(type==='report'&&key==='primary')cell.append(el('small','person-detail',r.role))
           if(key==='name'&&type==='donor'&&r.company&&r.company!==r.name)cell.append(el('small','',r.company))
           if(key==='name'&&visibleColumns[type]&&!financialView(type)){
@@ -1222,9 +1249,13 @@ export function mountWorkspace(root,org,back){
       }
       if(showActions){
         const right=el('td',actionClass)
-        const note=noteButton(r.name,r.notes,financialView(type)||type==='donor'?'Donor':type==='beneficiary'?'Beneficiary':'')
+        const sponsors=type==='sponsorship'?index.sponsorsByAgreement(r.id):[r]
+        const note=noteButton(recordNotes(type,r,sponsors))
         if(note)right.append(note)
-        if(canEdit&&!r.archived&&!(type==='campaign'&&r.program)){
+        if(canEdit&&type==='sponsorship'){
+          if(r.paid===0&&sponsors.length<=2)
+            right.append(editPencil('Edit sponsorship for '+r.name,()=>open('sponsorship',r.id,{edit:true})))
+        }else if(canEdit&&!r.archived&&!(type==='campaign'&&r.program)){
           const action=editPencil((directoryKinds[type]?'Edit ':'Edit contact information for ')+r.name,()=>open(type,r.id,directoryKinds[type]?{edit:true}:{inlineEdit:true}))
           right.append(action)
         }

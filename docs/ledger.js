@@ -138,7 +138,8 @@ export function summarize(data,today){
     const names=pledges.map(p=>donors.get(p.donor_id)?.display_name||'Unknown donor')
     const total=sum(pledges,'amount_minor'), paid=sum(pledges,'allocated_minor')
     const line={id:s.id,beneficiary_id:s.beneficiary_id,enrollment_id:s.enrollment_id,
-      notes:b?.notes,primaryNote:donors.get(pledges[0]?.donor_id)?.notes,secondaryNote:donors.get(pledges[1]?.donor_id)?.notes,
+      notes:b?.notes,primaryNote:donors.get(pledges[0]?.donor_id)?.notes,
+      secondaryNote:pledges.slice(1).map(p=>donors.get(p.donor_id)?.notes).find(text=>text?.trim()),
       name:b?.display_name||'Unknown beneficiary',city:b?.city,manager:b?.manager,legacy:e?.legacy_id,
       ...enrollmentFields(b,e),contractStart:e?.start_on,contractEnd:e?.end_on,
       primary:names[0],secondary:names.slice(1).join(' · '),start:s.start_on,end:s.end_on,
@@ -249,7 +250,7 @@ export function summarize(data,today){
       reason:({coverage:'Unmatched sponsorship period',duplicate:'Repeated sponsor',invalid:'Check source'})[item.reason]||'Check source',
       paid:item.paid_on?+item.amount_minor:0,source_index:item.source_index}
   })
-  return {donor,beneficiary,sponsorship,payment,donation,report,review,totals}
+  return {donor,beneficiary,sponsorship,payment,donation,report,review,totals,sponsorsByAgreement:by(report,'id')}
 }
 
 /* A date-window report spreads each commitment across the days of its own
