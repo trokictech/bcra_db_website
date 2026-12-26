@@ -29,7 +29,7 @@
   /* Summary cards stay pale in both themes. Keep the darker figures
      separate from the gold, mint and coral markers on table totals. */
   --bcra-gold:#fad288;--paid-mint:#69ddb0;--balance-coral:#ff898e;
-  --tile:var(--soft);--hero-label:#35445b;
+  --tile:var(--soft);--hero-label:#35445b;--navy:#2a2e40;
   --hero-pledged:#875a0f;--hero-paid:#08764f;--hero-due:#bf343d;--hero-unallocated:#935909;
   /* Light banners. The same roles feed the shell, table headings
      and drawer sections. Use the banner accent only on those backgrounds. */
@@ -50,7 +50,7 @@
 :root[data-theme=dark]{
   --bcra-gold:#ffe7ba;
   --header:#151722;--header-ink:#fafbff;--gold:var(--bcra-gold);--cover-caption:#ced1de;
-  --banner:#2a2e40;--banner-edge:#343848;
+  --banner:var(--navy);--banner-edge:#343848;
   --banner-muted:#c7cad8;--banner-accent:var(--bcra-gold);
   --switch-track:#303345;--switch-face:var(--banner-accent);--switch-ink:var(--accent);
   --switch-dot-track:#62677c;
@@ -125,18 +125,13 @@ svg{display:block;width:19px;height:19px;flex-shrink:0}
 .identity h1{font-family:var(--font-brand);font-weight:400}
 .cover{position:relative;isolation:isolate;display:flex;flex-direction:column;overflow:hidden;color:var(--header-ink);background:var(--header);padding:clamp(36px,6vh,86px) clamp(32px,5vw,92px) 0}
 .brand{display:flex;align-items:center;gap:var(--space-md);color:var(--header-ink);font-weight:650;font-size:1.37rem;letter-spacing:.08em}
-.brand img{object-fit:contain}
-/* Tint one BCRA mark with the current header palette. */
-@supports (mask-image:url("./mark.svg")){
-  .brand img{display:none}
-  .brand::before{
-    content:"";width:53px;height:32px;flex:none;background:var(--gold);
-    mask:url("./mark.svg") center / contain no-repeat
-  }
-  .cover .brand::before{width:67px;height:40px}
-  @media(max-width:740px){
-    :is(.cover,.bar) .brand::before{width:47px;height:27px}
-  }
+.brand img{object-fit:contain;flex:none}
+/* Keep the original transparent PNG intact. Back only the two rings
+   on dark headers so the navy shield stays visible. */
+:root[data-theme=dark] .brand img{
+  background:
+    radial-gradient(circle closest-side at 29% 50%,var(--paper) 96%,transparent 100%),
+    radial-gradient(circle closest-side at 71% 50%,var(--paper) 96%,transparent 100%)
 }
 :root[data-theme=dark] .landscape,:root[data-theme=dark] .cards>.card:only-child::before{
   filter:grayscale(1) brightness(.78);opacity:.66
@@ -185,7 +180,7 @@ svg{display:block;width:19px;height:19px;flex-shrink:0}
 }
 @media(pointer:coarse) and (max-width:400px){
   .bar .brand{gap:0;font-size:0}
-  .bar .brand img,:root[data-theme=light] .bar .brand::before{width:38px;height:24px}
+  .bar .brand img{width:38px;height:24px}
   .account #exit{width:var(--control-height);padding:0}
 }
 .identity{margin:auto 0;padding:clamp(36px,8vh,100px) 0 clamp(300px,min(28vw,49vh),650px)}
@@ -258,7 +253,7 @@ header{background:var(--header);color:var(--header-ink)}
 .info{margin-top:13px;gap:10px;color:var(--muted);font-size:.89rem}
 .figures{grid-template-columns:repeat(3,minmax(0,1fr))}
 .figures .card,.record-metrics .metric,.rf-metrics{
-  background:var(--tile);color:var(--ink);border:1px solid var(--border)
+  background:var(--tile);color:var(--ink);border:1px solid var(--navy)
 }
 .figures .card{gap:10px}
 .figures strong{font-size:2.32rem;font-weight:530;letter-spacing:-.04em}
@@ -449,10 +444,10 @@ html:has(#app.inside-org){scrollbar-gutter:stable}
 @supports (grid-template-rows:subgrid){
   .record-metrics .metric{grid-row:span 3;grid-template-rows:subgrid}
 }
-.record-metrics .metric:hover:enabled{background:var(--band);border-color:var(--strong-border)}
+.record-metrics .metric:hover:enabled{background:var(--band);border-color:var(--navy)}
 .metric span,.metric small{display:flex;align-items:center;line-height:1.4;gap:7px}
 .metric span{color:var(--hero-label);font-size:var(--label-size);letter-spacing:var(--action-spacing);font-weight:720;text-transform:uppercase}
-.metric span svg{color:var(--muted);width:16px;height:16px}
+.metric span svg{color:var(--navy);width:16px;height:16px}
 .metric strong{text-align:right;font-size:clamp(1.25rem,1.84vw,1.86rem);font-weight:730;letter-spacing:-.04em;overflow-wrap:anywhere}
 .metric small{color:var(--muted);font-size:.735rem;font-weight:510}
 .amount-pledged{--figure:var(--hero-pledged);--mark:var(--bcra-gold)}
