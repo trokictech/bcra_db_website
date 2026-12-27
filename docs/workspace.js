@@ -4,7 +4,9 @@ import {directoryKinds,directoryViews,directoryIndex,checkDirectory,openDirector
 import {records,reviewLegacy,directoryRecords,assignCities} from './connection.js?v=cycles5'
 import {openRecord,contractLabels,contractFlags,contractBand} from './record-forms.js?v=rowActions1'
 import {tables,labels,sum,localDay,anniversary,summarize,dateShortcuts,cycleLabel,hasNotes,choicesOf,programContext,filterCounts,filterRows,sortRows,share,csv} from './ledger.js?v=programFilters1'
-import {registerFilters,paymentOptions,selectionCount} from './register-filters.js?v=programFilters1'
+import {registerFilters,paymentOptions,selectionCount} from './register-filters.js?v=analytics1'
+import {analyticsViews,statistics,statisticRows} from './statistics.js?v=analytics1'
+import {renderAnalytics} from './analytics.js?v=analytics1'
 import {multiFilter,attachPanel} from './filters.js?v=programFilters1'
 import {renewalReview,rolloverReview} from './renewals.js?v=programFilters1'
 
@@ -71,7 +73,8 @@ const paymentFlags={Partial:'amber',Unpaid:'red'}
 function contractDisplay(r,band){
   const {start,end}=r
   if(band==='missing')return [contractLabels.missing,'']
-  if(band==='upcoming')return [contractLabels.upcoming,end?dateRange(r):'Starts '+date(start)+' · Open-ended']
+  if(band==='upcoming')return end?[contractLabels.upcoming,dateRange(r)]:
+    [contractLabels.upcoming+' · '+contractLabels.open,'Starts '+date(start)]
   if(band==='open')return [contractLabels.open,start?'Since '+date(start):'']
   if(band==='later')return [contractLabels.later,start?dateRange(r):'Ends '+date(end)]
   return [contractLabels[band],date(end)]
@@ -412,12 +415,16 @@ export function mountWorkspace(root,org,back){
   pageTitle.textContent=views.sponsorship[0]
   headingCount.hidden=true
   const tablePanel=el('div','data-panel',toolbar,results,pager)
+  const analysis=el('div','analysis'),origin=el('div','stat-origin')
+  analysis.hidden=origin.hidden=true
+  const scope={}
+  let engine,drill
   const live=el('span','live-count ws-sr')
   const smallNav=el('select','mobile-views')
   smallNav.setAttribute('aria-label','Switch view')
   smallNav.onchange=()=>go(smallNav.value)
   const compact=el('div','compact-nav',smallNav)
-  const layout=el('div','ws-content',compact,head,flash,metrics,live,tablePanel)
+  const layout=el('div','ws-content',compact,head,flash,metrics,analysis,origin,live,tablePanel)
   const hint=registerHint(layout)
   const chosen=new Set()
   live.setAttribute('aria-live','polite')
@@ -430,16 +437,50 @@ export function mountWorkspace(root,org,back){
     flash.className=note?'status ws-message'+(error?' error':''):''
     flash.textContent=note
   }
-  function go(k,params){
+  function go(k,params,selection){
     if(!data||writing||refresh.disabled)return
     if(type!==k)chosen.clear()
+    if(drill)state[type]=drill.saved
+    drill=selection
     type=k
     if(params)state[k]={...initial(k),...params}
     tell()
     render()
   }
+  function showStatistic(metric,value,cycle){
+    const {target,from,to}=metric
+    const rows=statisticRows(index,metric)
+    const selected={page:type,metric,rows,value,cycle,saved:state[target]}
+    const params=from&&to?{from,to}:{}
+    if(target==='beneficiary'){
+      params.contractFrom=params.contractTo=cycle.asOf
+      if(scope.program)params.program=scope.program
+    }
+    go(target,params,selected)
+    origin.focus()
+  }
+  function showAnalytics(focus){
+    engine??=statistics(data,index,today)
+    const fields=renderAnalytics(analysis,{engine,scope,type,date,dateRange,money,currency:org.currency,
+      drill:showStatistic,refresh:()=>load(),update(key,value){
+        scope[key]=value
+        showAnalytics(key)
+      }})
+    if(focus)fields[focus].focus()
+    live.textContent=analyticsViews[type][0]+' · '+dateRange(engine.select(scope.cycle,scope.program).cycle)
+  }
   async function load(note='',afterSave=false,changed=''){
     hint.hide()
+    /* A reload can change group membership. Recompute the analysis rather
+       than reusing an old set of record IDs against new balances. */
+    if(drill){
+      state[type]=drill.saved
+      type=drill.page
+      drill=null
+    }
+    engine=null
+    origin.hidden=analysis.hidden=true
+    analysis.replaceChildren()
     const grid=afterSave&&results.querySelector?.('.grid-scroll')
     const scroll=grid&&{top:grid.scrollTop,left:grid.scrollLeft}
     const current=++generation
@@ -487,7 +528,6 @@ export function mountWorkspace(root,org,back){
       index={...summarize(data,today),...directoryIndex(data,today)}
       tell(note)
       render()
-      tablePanel.hidden=false
       if(scroll)results.querySelector('.grid-scroll')?.scrollTo(scroll)
     }catch(e){
       if(stale())return
@@ -522,6 +562,24 @@ export function mountWorkspace(root,org,back){
     }finally{writing=false}
   }
   function render(){
+    const analytics=analyticsViews[type]
+    tablePanel.hidden=!!analytics
+    analysis.hidden=!analytics
+    origin.hidden=!drill
+    origin.replaceChildren()
+    if(drill){
+      const {page,metric,cycle,value}=drill
+      const range=dateRange(cycle)+(cycle.asOf<cycle.end?' · Through '+date(cycle.asOf):'')+' · '+(labels[scope.program]||'All programs')
+      const caption=el('div','',el('strong','',metric.label+' · '+value),el('small','',range),el('small','',metric.definition),
+        el('small','','Rows show current records. Cutoff balances and split amounts can differ from register totals.'))
+      origin.tabIndex=-1
+      origin.append(iconButton('Back to '+analyticsViews[page][0],'back','small',()=>{
+        go(page)
+        const buttons=analysis.querySelectorAll('button')
+        Array.from(buttons).find(b=>b.getAttribute?.('aria-label')===metric.origin)?.focus()
+      }),caption,
+        btn('Show all','small',()=>go(type,{})))
+    }
     const totals=index.totals
     const tile=(target,title,value,caption,params,role='')=>{
       const b=btn('','metric',()=>go(target,params))
@@ -538,12 +596,12 @@ export function mountWorkspace(root,org,back){
         count(historical.length)+(historical.length===1?' legacy settlement':' legacy settlements'):
         count(index.payment.length)+(index.payment.length===1?' payment · ':' payments · ')+org.currency,{},'paid'),
       tile('report','Outstanding pledges',totals.balance,count(unpaid)+' open commitments · '+org.currency,{status:['Partial','Unpaid']},'due'))
-    metrics.hidden=!!directoryKinds[type]
+    metrics.hidden=!!directoryKinds[type]||!!analytics||!!drill
     if(!metrics.hidden)metrics.setAttribute('aria-label','All-time totals in '+org.currency)
     head.classList.toggle('city-head',type==='city'&&profile)
-    headingCount.hidden=false
-    pageTitle.textContent=views[type][0]
-    headingCount.textContent=count(index[type].length)
+    headingCount.hidden=countSlot.hidden=!!analytics
+    pageTitle.textContent=(analytics||views[type])[0]
+    headingCount.textContent=analytics?'':count(index[type].length)
     const capacity=headingCount.textContent.replace(/\d/g,'8')+' / '+headingCount.textContent
     countSlot.setAttribute('data-capacity',capacity)
     activeNavCount=null
@@ -552,6 +610,7 @@ export function mountWorkspace(root,org,back){
     const sections=[
       ['Records',['sponsorship','donor','beneficiary']],
       ['Financial',['payment','donation']],
+      ['Analytics',Object.keys(analyticsViews)],
       ['Reports',['report','review']],
       ['Directory',Object.keys(directoryKinds)]
     ]
@@ -561,8 +620,10 @@ export function mountWorkspace(root,org,back){
       options.label=group
       for(const key of keys){
         if(key==='review'&&!index.review.length)continue
-        const label=views[key][0]
-        const b=iconButton(label,directoryKinds[key]?.icon||key,'',()=>go(key))
+        const section=analyticsViews[key]
+        const label=(section||views[key])[0]
+        const b=iconButton(label,section?.[1]||directoryKinds[key]?.icon||key,section?'analysis-link':'',()=>go(key))
+        if(key==='overview'&&!analytics)b.append(symbol('next'))
         if(group==='Records'){
           const value=el('span','',count(index[key].length))
           const slot=el('span','nav-count',value)
@@ -574,7 +635,7 @@ export function mountWorkspace(root,org,back){
         }
         if(key==='review')b.append(el('span','review-count',count(index.review.length)))
         b.setAttribute('aria-pressed',String(type===key))
-        nav.append(b)
+        if(!section||key==='overview'||analytics)nav.append(b)
         options.append(new Option(label,key))
       }
       smallNav.append(options)
@@ -583,12 +644,23 @@ export function mountWorkspace(root,org,back){
     smallNav.value=type
     compact.replaceChildren(iconButton('','back','org-back',back),smallNav,el('span','',org.name))
     compact.firstElementChild.setAttribute('aria-label','Back to organizations')
+    if(analytics){
+      hint.hide()
+      actionObserver?.disconnect()
+      primary.hidden=selectedBar.hidden=cycleDates.hidden=true
+      toolbar.replaceChildren()
+      results.replaceChildren()
+      showAnalytics()
+      return
+    }
+    analysis.replaceChildren()
     renderTools()
     draw()
   }
   function renderTools(){
     const s=state[type],counters=new Map(),dependent=new Map()
-    const filters=registerFilters(type,s,index,cycles,expiryText,dateRange)
+    const source=drill?.rows||index[type]
+    const filters=registerFilters(type,s,drill?{...index,[type]:source}:index,cycles,expiryText,dateRange)
     toolbar.setAttribute('data-register',type)
     function update(key,val){
       filters.update(key,val)
@@ -614,7 +686,7 @@ export function mountWorkspace(root,org,back){
     primary.replaceChildren()
     const reset=iconButton('','clear','clear-filters',()=>{
       const sort=s.sort.filter(([key])=>key!=='household')
-      go(type,{limit:s.limit,sort:sort.length?sort:initial(type).sort})
+      go(type,{limit:s.limit,sort:sort.length?sort:initial(type).sort},drill)
     })
     reset.title='Clear all filters and search'
     reset.setAttribute('aria-label',reset.title)
@@ -647,7 +719,7 @@ export function mountWorkspace(root,org,back){
       showFilters.setAttribute('data-active',String(!!n))
       showFilters.setAttribute('aria-description',n?n+' additional selection'+(n===1?'':'s')+' active':'No additional filters active')
       const cache=s.q?new WeakMap():undefined
-      const matched=badRange()?null:filterRows(index[type],s,cache).length
+      const matched=badRange()?null:filterRows(source,s,cache).length
       for(const refreshCounts of counters.values())refreshCounts(cache,matched)
     }
     /* Change option labels in place so typing, focus and selections survive
@@ -660,11 +732,11 @@ export function mountWorkspace(root,org,back){
       const picker=multiFilter(key,title,options,value=>update(key,value),{all,grouped,detail:nested})
       const values=['',...options.map(([value])=>value)]
       counters.set(spec,(cache,matched)=>{
-        const totals=matched==null?null:filterCounts(index[type],s,key,values,cache)
+        const totals=matched==null?null:filterCounts(source,s,key,values,cache)
         if(totals&&nested?.picker.summary){
           const cleared={...s,[key]:''}
           for(const field of detail.range)cleared[field]=''
-          totals.set('',filterRows(index[type],cleared,cache).length)
+          totals.set('',filterRows(source,cleared,cache).length)
         }
         picker.refresh(s[key],totals,matched)
       })
@@ -705,7 +777,7 @@ export function mountWorkspace(root,org,back){
         if(to.value!==(s[b]||''))to.value=s[b]||''
         const current=ranges.find(([id,,range])=>range.start===s[a]&&range.end===s[b]&&options.some(([key])=>key===id))
         const value=current?.[0]||(s[a]||s[b]?'custom':'')
-        const total=(start='',end='')=>filterRows(index[type],{...s,[a]:start,[b]:end},cache).length
+        const total=(start='',end='')=>filterRows(source,{...s,[a]:start,[b]:end},cache).length
         const totals=new Map(options.flatMap(([id])=>{
           const range=shortcuts.get(id)
           return range?[[id,total(range.start,range.end)]]:[]
@@ -754,7 +826,7 @@ export function mountWorkspace(root,org,back){
   }
   function matching(){
     const s=state[type]
-    let rows=filterRows(index[type],s)
+    let rows=filterRows(drill?.rows||index[type],s)
     if(type==='report')rows=rows.map(row=>({...row,share:share(row,s.from,s.to)}))
     return sortRows(rows,s.sort)
   }
@@ -957,7 +1029,7 @@ export function mountWorkspace(root,org,back){
     if(!rows.length){
       const filtered=index[type].length>0
       const empty=el('div','record-empty',el('h3','',filtered?'No matching records':'No '+(type==='report'?'pledges':views[type][0].toLowerCase())+' yet'))
-      if(filtered)empty.append(btn('Clear filters','small',()=>go(type,{})))
+      if(filtered)empty.append(btn('Clear filters','small',()=>go(type,{},drill)))
       else if(type==='sponsorship'&&!data.enrollments.length)empty.append(el('p','','Start with a donor and a beneficiary, then connect them for a sponsorship period.'))
       else if(type==='report')empty.append(btn('View sponsorships','small',()=>go('sponsorship')))
       else if(type==='donation')empty.append(el('p','','One-time gifts support a campaign or beneficiary without paying a sponsorship pledge.'))

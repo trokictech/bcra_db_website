@@ -6,6 +6,13 @@ const pairs=names=>names.map(name=>[name,name])
 const choices=(key,title,options)=>({key,title,options})
 const dates=(key,title,range,calendarOnly=false)=>({key,title,range,calendarOnly,single:true})
 const program=choices('program','All programs',Object.entries(labels))
+/* Analytics always uses one comparison period and one population.
+   Share program keys with the registers, including the unfiltered case. */
+export function analyticsFilters(periods,dateRange){
+  const options=periods.slice().reverse().map(c=>[c.start,dateRange(c)])
+  return [{...choices('cycle','Cycle',options),single:true},
+    {...program,title:'Program',single:true,options:[['',program.title],...program.options]}]
+}
 const giftProgram=choices('program','All programs',[...program.options,['unlinked','No program',true]])
 const sponsorshipStates=pairs(['Active','Upcoming','Past','Never sponsored'])
 const donorSponsorship=choices('period','All sponsorships',sponsorshipStates)
