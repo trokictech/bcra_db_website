@@ -5,8 +5,8 @@ import {records,reviewLegacy,directoryRecords,assignCities} from './connection.j
 import {openRecord,contractLabels,contractFlags,contractBand} from './record-forms.js?v=rowActions1'
 import {tables,labels,sum,localDay,anniversary,summarize,dateShortcuts,cycleLabel,hasNotes,choicesOf,programContext,filterCounts,filterRows,sortRows,share,csv} from './ledger.js?v=programFilters1'
 import {registerFilters,paymentOptions,selectionCount} from './register-filters.js?v=analytics1'
-import {analyticsViews,statistics,statisticRows} from './statistics.js?v=analytics1'
-import {renderAnalytics} from './analytics.js?v=analytics1'
+import {analyticsViews,statistics,statisticRows} from './statistics.js?v=charts1'
+import {renderAnalytics} from './analytics.js?v=charts1'
 import {multiFilter,attachPanel} from './filters.js?v=programFilters1'
 import {renewalReview,rolloverReview} from './renewals.js?v=programFilters1'
 
@@ -464,6 +464,7 @@ export function mountWorkspace(root,org,back){
     const fields=renderAnalytics(analysis,{engine,scope,type,date,dateRange,money,currency:org.currency,
       drill:showStatistic,refresh:()=>load(),update(key,value){
         scope[key]=value
+        for(const name of Object.keys(scope))if(name.endsWith('Point'))delete scope[name]
         showAnalytics(key)
       }})
     if(focus)fields[focus].focus()

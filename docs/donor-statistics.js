@@ -75,18 +75,21 @@ function continuity(history,periods){
       if(!history[start+step].sponsors.has(id)){exits[step]++;break}
     }
   }
-  const rows=[]
+  const points=[],rows=[]
   let survival=1
   for(let step=1;step<risk.length;step++){
     const ids=risk[step],lost=exits[step]
     survival*=1-lost/ids.length
-    if(step<=4||step===6||step===8||step===10||step===risk.length-1)
-      rows.push({label:'After '+step+(step===1?' cycle':' cycles'),value:100*survival,format:'percent',target:'donor',ids,
-        definition:'Cumulative chance of continuing through this step. Of '+ids.length+' sponsors still at risk, '+lost+' missed this cycle. Select to see the risk set.'})
+    const metric={label:'After '+step+(step===1?' cycle':' cycles'),value:100*survival,format:'percent',target:'donor',ids,
+      definition:'Cumulative chance of continuing through this step. Of '+ids.length+' sponsors still at risk, '+lost+' missed this cycle. Select to see the risk set.'}
+    points.push({label:String(step),metric})
+    if(step<=4||step===6||step===8||step===10||step===risk.length-1)rows.push(metric)
   }
-  return {title:'Uninterrupted sponsorship',rows,description:rows.length?
+  const title='Uninterrupted sponsorship'
+  const description=points.length?
     'Estimated share continuing from first observed sponsorship until the first missed cycle. Only completed cycles contribute. Each step uses sponsors with enough follow-up.':
-    'At least two completed cycles with sponsors in the earlier cycle are needed.'}
+    'At least two completed cycles with sponsors in the earlier cycle are needed.'
+  return {section:{title,description,rows},survival:{title,description,points}}
 }
 
 function middle(values){
@@ -94,7 +97,7 @@ function middle(values){
   return n?(values[Math.floor(n/2)]+values[Math.floor((n-1)/2)])/2:null
 }
 
-function distribution(pledges,{start:from,asOf:to}){
+function rankedPledges(pledges,{start:from,asOf:to}){
   const groups=new Map()
   for(const row of pledges){
     if(!within(row.start,row.end,from,to))continue
@@ -103,7 +106,28 @@ function distribution(pledges,{start:from,asOf:to}){
     group.total+=share(row,from,to)
     group.ids.push(row.pledge_id)
   }
-  const ranked=[...groups.values()].sort((a,b)=>b.total-a.total||String(a.id).localeCompare(String(b.id)))
+  return [...groups.values()].sort((a,b)=>b.total-a.total||String(a.id).localeCompare(String(b.id)))
+}
+
+/* Each range includes both endpoint cents. The square-root rule sets
+   the bin count, limited to eight and adjusted for whole cents. */
+function pledgeHistogram(ranked){
+  const title='Sponsors by pledge amount'
+  if(!ranked.length)return {title,description:'No sponsorship pledges in the selected period.',rows:[]}
+  const min=ranked.at(-1).total,span=ranked[0].total-min+1
+  const width=Math.ceil(span/Math.min(8,Math.ceil(Math.sqrt(ranked.length))))
+  const bins=Array.from({length:Math.ceil(span/width)},()=>[])
+  for(const {id,total} of ranked)bins[Math.floor((total-min)/width)].push(id)
+  const description='Each sponsor counts once. Pledges are prorated by days of coverage through the cutoff and added per sponsor. Each range includes both endpoints.'
+  const rows=bins.map((ids,i)=>{
+    const lower=min+i*width,upper=lower+width-1
+    const label=(lower/100).toFixed(2)+(upper===lower?'':'–'+(upper/100).toFixed(2))
+    return {...count('Pledges of '+label,description,ids),lower,upper}
+  })
+  return {title,description,rows}
+}
+
+function distribution(ranked,{start:from,asOf:to}){
   const total=rows=>rows.reduce((sum,row)=>sum+row.total,0)
   const amount=total(ranked),n=ranked.length
   const metric=(label,format,value,definition,rows=ranked)=>({label,format,value,definition,target:'report',
@@ -154,6 +178,8 @@ export function donorStatistics({index,periods,program}){
       return {label:periods[i].start,cells:[m.cards[0],m.cards[1],m.retained,m.cards[3],m.lapsed,m.retention]
         .map(metric=>({...metric,cycle:periods[i]}))}
     }).slice(-10)}]
-  return {cards,retention,lapsed,matrices,sections:[movement,distribution(pledges,period),continuity(history,periods)],
-    cohorts:annualCohorts(pledges,period.asOf)}
+  const ranked=rankedPledges(pledges,period)
+  const {section,survival}=continuity(history,periods)
+  return {cards,retention,lapsed,matrices,sections:[movement,distribution(ranked,period),section],
+    cohorts:annualCohorts(pledges,period.asOf),histogram:pledgeHistogram(ranked),survival}
 }

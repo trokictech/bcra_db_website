@@ -1,10 +1,10 @@
 import {icon} from './icons.js?v=lockFrame1'
 import {analyticsFilters} from './register-filters.js?v=analytics1'
-import {analyticsViews} from './statistics.js?v=analytics1'
+import {analyticsViews} from './statistics.js?v=charts1'
+import {renderChart,coverageChart,survivalChart,historyChart,forecastChart,renderHistogram} from './charts.js?v=charts1'
 
 const decimals=new Intl.NumberFormat('en-CA',{maximumFractionDigits:2})
 const percent=new Intl.NumberFormat('en-CA',{minimumFractionDigits:1,maximumFractionDigits:1})
-const month=new Intl.DateTimeFormat('en-CA',{timeZone:'UTC',month:'short',year:'numeric'})
 const titles={report:'pledges',payment:'payments',donation:'donations',beneficiary:'beneficiaries',
   sponsorship:'sponsorships',donor:'donors',review:'legacy records'}
 
@@ -44,8 +44,7 @@ function seriesBar(n,maximum,css=''){
   return track
 }
 
-/* Neither the filters nor the charts store a second copy of the ledger.
-   A chart segment and its printed value share one native button. */
+/* A chart mark and its printed value open the same set of records. */
 export function renderAnalytics(root,{engine,scope,type,date,dateRange,money,currency,update,drill,refresh}){
   const {program,cycle,page}=engine.select(scope.cycle,scope.program)
   const model=page(type)
@@ -102,22 +101,26 @@ export function renderAnalytics(root,{engine,scope,type,date,dateRange,money,cur
       m.format==='money'&&m.label==='Credited'?'amount-paid':''
     cards.append(show(m,'metric','',el('span','',icon(m.target),m.label),el('strong',role,format(m)),sub))
   }
-  const body=el('div','stat-panels'+(model.trend?' stat-overview':''))
+  const body=el('div','stat-panels'+(type==='overview'?' stat-overview':''))
+  const chartContext={scope,show,format,date,money}
   if(model.trend?.length){
-    const graph=panel('Sponsorship coverage','Beneficiaries with active contracts and those sponsored at each cutoff.','stat-trend')
-    graph.append(el('div','stat-legend',el('span','','Active contracts'),el('span','','Sponsored')))
-    const scale=Math.max(1,...model.trend.map(t=>t.eligible.value))
-    for(const t of model.trend){
-      const label=month.format(Date.parse(t.label))
-      const line=el('div','stat-period',el('span','',label))
-      for(const [key,m] of [['contracts',t.eligible],['sponsored',t.sponsored]]){
-        line.append(show(m,'stat-series',label+' · '+m.label,seriesBar(m.value,scale,key),el('strong','',format(m))))
-      }
-      graph.append(line)
-    }
+    const graph=panel('Sponsorship coverage','Beneficiaries at each cycle cutoff. Select a point to see the records.',
+      type==='overview'?'stat-trend':'stat-matrix')
+    renderChart(graph,coverageChart(model.trend),chartContext)
+    body.append(graph)
+  }
+  if(model.forecast?.points.length){
+    const graph=panel(model.forecast.title,model.forecast.description,'stat-matrix')
+    renderChart(graph,forecastChart(model.forecast),chartContext)
     body.append(graph)
   }
   for(const section of model.sections){
+    if(model.survival?.points.length&&section.title===model.survival.title){
+      const graph=panel(section.title,section.description)
+      renderChart(graph,survivalChart(model.survival),chartContext)
+      body.append(graph)
+      continue
+    }
     const block=panel(section.title,section.description)
     const list=el('div','stat-list')
     for(const m of section.rows){
@@ -132,9 +135,20 @@ export function renderAnalytics(root,{engine,scope,type,date,dateRange,money,cur
     block.append(list)
     body.append(block)
   }
+  if(model.histogram?.rows.length){
+    const graph=panel(model.histogram.title,model.histogram.description)
+    renderHistogram(graph,model.histogram,chartContext)
+    body.append(graph)
+  }
   const tables=[model.matrix,model.cohorts,...(model.matrices||[])].filter(Boolean)
   for(const matrix of tables){
     const block=panel(matrix.title,matrix.description,'stat-matrix')
+    const cohort=matrix===model.cohorts
+    const history=!cohort&&historyChart(type,matrix)
+    if(history)renderChart(block,history,chartContext)
+    if(cohort&&matrix.columns.length>1){
+      block.append(el('div','cohort-key','0%',el('span','cohort-ramp'),'100% returning'))
+    }
     const line=el('tr','',el('th','',matrix.group||'Cycle start'))
     for(const name of matrix.columns)line.append(el('th','',name))
     const records=el('tbody')
@@ -146,7 +160,14 @@ export function renderAnalytics(root,{engine,scope,type,date,dateRange,money,cur
         const cell=el('td')
         if(m){
           const value=show(m,'stat-cell',matrix.title+' · '+label+' · '+matrix.columns[i],format(m))
-          if(m.format==='percent'&&Number.isFinite(m.value))value.append(seriesBar(m.value,100,'sponsored'))
+          if(m.format==='percent'&&Number.isFinite(m.value)){
+            if(cohort){
+              value.classList.add('cohort-value')
+              const intensity=m.value<70?Math.round(m.value*.8):Math.round(88+(m.value-70)*.4)
+              value.style.backgroundColor='color-mix(in srgb,var(--hero-paid) '+intensity+'%,var(--paper))'
+              if(m.value>=70)value.classList.add('cohort-high')
+            }else value.append(seriesBar(m.value,100,'sponsored'))
+          }
           cell.append(value)
         }else cell.append(el('div','stat-cell','—'))
         row.append(cell)

@@ -189,22 +189,69 @@ function geographyPage(data,current){
   return {cards,matrices,sections:[]}
 }
 
-function forecastPage(current,pools,pool,next,expiring,transitions,today){
-  const {period,all}=current
+/* A beta-binomial prediction accounts for uncertainty about the rate
+   and the variation in next cycle’s renewal count. Jeffreys' half-counts
+   keep the range non-degenerate near zero or complete renewal. Compute
+   adjacent log probabilities and normalize at their peak so even large
+   pools avoid factorial overflow and underflow in the tails. */
+function renewalRange(successes,total,size,baseline){
+  const a=successes+0.5,b=total-successes+0.5
+  const weights=[0]
+  let peak=0
+  for(let k=0;k<size;k++){
+    const ratio=(size-k)*(k+a)/((k+1)*(size-k-1+b))
+    weights.push(weights[k]+Math.log(ratio))
+    peak=Math.max(peak,weights[k+1])
+  }
+  let sum=0
+  for(let k=0;k<=size;k++){
+    weights[k]=Math.exp(weights[k]-peak)
+    sum+=weights[k]
+  }
+  let mass=0,low=baseline
+  for(let k=0;k<=size;k++){
+    mass+=weights[k]
+    if(mass>=0.05*sum)low=Math.min(low,k)
+    if(mass>=0.95*sum)return {low,high:Math.max(baseline,k)}
+  }
+}
+
+function forecastPage(snapshots,pools,pool,next,expiring,transitions,today){
+  const {period,all}=snapshots.at(-1)
   const ending=all.filter(p=>during(p.e.end_on,period.asOf,period.end))
   const review={title:'Review before rollover',rows:[expiring,
     lower(count('Contracts ending this cycle',ending,'Active beneficiaries whose contracts end between the observation date and cycle end, inclusive.')),transitions]}
-  if(!pool)return {cards:review.rows,sections:[{title:'Next cycle unavailable',description:'A consecutive cycle is needed to calculate a renewal estimate.',rows:[]}]}
-  const history=pools.filter((p,i)=>p&&(i<pools.length-1||period.asOf===period.end)).slice(-6)
+  const complete=period.asOf===period.end
+  const points=[]
+  const history=[]
+  for(let i=Math.max(1,pools.length-(complete?6:7));i<pools.length;i++){
+    const cycle=snapshots[i].period
+    const completed=pools[i]&&cycle.asOf===cycle.end
+    if(completed)history.push(pools[i])
+    const metric=completed&&pools[i].eligible.length
+      ?terms('Same-sponsor renewals',pools[i].renewed,'Eligible terms followed by full coverage with the same primary sponsor in this cycle. Opens the preceding terms.')
+      :{...terms('Unavailable',[],'The cycle is incomplete or has no eligible prior terms.'),value:null}
+    points.push({label:cycle.start,metric:atCycle(metric,cycle)})
+  }
+  const forecast={title:'Same-sponsor renewals',points,
+    description:'Counts by the cycle entered. Gaps mark unfinished cycles or missing renewal opportunities.'}
+  if(!pool)return {cards:review.rows,forecast,sections:[{title:'Next cycle unavailable',description:'A consecutive cycle is needed to calculate a renewal estimate.',rows:[]}]}
   const observed=history.flatMap(p=>p.eligible),retained=history.flatMap(p=>p.renewed)
-  const enough=observed.length>=20&&history.filter(p=>p.eligible.length).length>=2
+  const enough=pool.eligible.length>0&&observed.length>=20&&history.filter(p=>p.eligible.length).length>=2
   const historical=rate(terms('Historical renewal',retained,'Same-primary renewals divided by eligible terms across up to six completed cycle transitions. Opens renewed source agreements.'),observed.length)
   const candidates=terms('Eligible terms',pool.eligible,'Full-cycle agreements with contracts spanning both cycles and meeting orphan age checks. Rollover still validates campaigns, conflicts and sponsor details.')
   const projection={...candidates,label:'Renewal baseline',value:enough?Math.round(retained.length*pool.eligible.length/observed.length):null,
     definition:'Historical renewal rate multiplied by eligible terms, rounded to the nearest whole term. Opens the eligible pool. Bookings are shown separately.'}
+  if(enough){
+    const range=renewalRange(retained.length,observed.length,pool.eligible.length,projection.value)
+    points.push({label:next.start,metric:atCycle(projection,period),projected:true,...range})
+    forecast.description+=' The next-cycle range covers at least 90% of model outcomes. It assumes a stable renewal rate and independent decisions. Several terms held by one donor can make it too narrow.'
+  }
   const booked=terms(next.end<=today?'Observed renewals':'Renewals on file',pool.renewed,'Same-primary full-cycle renewals already in the records, including any entered after the observation date.')
+  const basis=!pool.eligible.length?'No eligible terms in the selected cycle.':enough?'The estimate assumes the historical same-sponsor rate continues.':
+    'Insufficient history. Estimates need 20 eligible terms across at least two completed transitions.'
   const outlook={title:'Next cycle · '+next.start+' – '+next.end,
-    description:(enough?'The estimate assumes the historical same-sponsor rate continues.':'Insufficient history. Estimates need 20 eligible terms across at least two completed transitions.')+' Bookings reflect records on file today and do not enter the estimate.',
+    description:basis+' Bookings reflect records on file today and do not enter the estimate.',
     rows:[terms('Historical sample',observed,'Eligible agreements across up to six completed cycle transitions.'),
       terms('Full-cycle terms',pool.exact,'Agreements matching the exact dates of the selected cycle.'),
       lower(terms('Review contract dates',pool.ending,'Full-cycle terms without a contract spanning both cycles.')),
@@ -214,7 +261,7 @@ function forecastPage(current,pools,pool,next,expiring,transitions,today){
       {...terms('Current pledges awaiting renewal',pool.gap,'Face value of these terms in the selected cycle. Future pledge amounts are unknown.'),
         format:'money',value:sum(pool.gap,'total')}]}
   review.rows.push(lower(count('Contracts ending next cycle',all.filter(p=>during(p.e.end_on,next.start,next.end)),'Beneficiaries with a current contract ending in the next cycle.')))
-  return {cards:[candidates,historical,projection,booked],sections:[outlook,review]}
+  return {cards:[candidates,historical,projection,booked],sections:[outlook,review],forecast}
 }
 
 export function coverageStatistics({data,index,periods,next,program,today}){
@@ -245,9 +292,11 @@ export function coverageStatistics({data,index,periods,next,program,today}){
     return active(e,birthday)&&during(birthday,period.asOf,upcoming?next.end:period.end)
   }),'Active beneficiaries turning 18 in the orphan program or 24 in the student program while under contract, from the observation date through the next available cycle end. Student ages flag a review only.')
   const coverage=coveragePage(current,history.at(-2),program,transitions)
-  const trend=history.slice(-10).map(({period,eligible,sponsored})=>({label:period.start,
-    eligible:atCycle(eligible,period),sponsored:atCycle(sponsored,period)}))
+  const trend=history.slice(-10).map(({period,eligible,sponsored,coverage,uncovered})=>({label:period.start,
+    eligible:atCycle(eligible,period),sponsored:atCycle(sponsored,period),
+    coverage:atCycle(coverage,period),uncovered:atCycle(uncovered,period)}))
+  coverage.trend=trend
   return {coverage,sponsorships:sponsorshipPage(history,pools,agreements,due),geography:geographyPage(data,current),
-    forecasts:forecastPage(current,pools,upcoming,next,due,transitions,today),
+    forecasts:forecastPage(history,pools,upcoming,next,due,transitions,today),
     rate:coverage.cards[0],uncovered:coverage.cards[3],expiring,transitions,trend}
 }

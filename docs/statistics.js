@@ -1,6 +1,6 @@
 import {cyclesFor,labels} from './ledger.js?v=programFilters1'
-import {coverageStatistics} from './coverage-statistics.js?v=analytics1'
-import {donorStatistics} from './donor-statistics.js?v=analytics1'
+import {coverageStatistics} from './coverage-statistics.js?v=charts1'
+import {donorStatistics} from './donor-statistics.js?v=charts1'
 import {financialStatistics} from './financial-statistics.js?v=analytics1'
 
 export const analyticsViews={
